@@ -1,6 +1,6 @@
 // 目的: 表を作る SQL(schema.sql と、続けて流す .sql)の、表とビューの定義のすぐ上のコメント(か、定義の行の末尾のコメント)を、表とビューの説明として取り出す。
 // 引数: なし(部品として読み込む)。 読むもの: 呼び出し側が渡した .sql。 書くもの: なし。 終了コード: なし。
-// 表とビューの説明は、schema.sql のコメントの 1 か所だけに書く。SQLite は、表の説明を持てないので、表の作りを調べる道具 tbls には、ここから作った設定ファイルで渡す。
+// 表とビューの説明は、schema.sql のコメントの 1 か所だけに書く。SQLite は、表の説明を持てないので、表の作りを調べるコマンド tbls には、ここから作った設定ファイルで渡す。
 import fs from 'node:fs';
 export function tableDocs(...sqlPaths) {
   const L = sqlPaths.flatMap((p) => fs.readFileSync(p, 'utf8').split('\n')); const out = new Map();

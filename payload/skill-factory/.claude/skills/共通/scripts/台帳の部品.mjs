@@ -319,7 +319,7 @@ function checkShape(name, data) {
     fs.writeFileSync(file, JSON.stringify(data));
     const r = run(schemaPath, file);
     // 終了コード 2 は、形のファイルか確かめる JSON を読めない。理由は 確かめる.mjs の形 の文をそのまま使う
-    if (r.code === 2) throw new LedgerError(1, `形の確かめを行えない(${r.lines.join(' ')})`, '中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する');
+    if (r.code === 2) throw new LedgerError(1, `形の確かめを行えない(${r.lines.join(' ')})`, '中止せずに、AI が、step 1-2 の前提ツールの確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する');
     return r.lines;
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

@@ -1,12 +1,12 @@
 -- 設計担当の schema.sql に入れてもらう差分。schema.sql と テスト計画書.sql のあとに流す。版は schema.sql の表 sf_meta だけが持つ
--- 記入用紙の空欄(sf_form_field)、DB が止めた理由を空欄に結ぶ行(sf_form_rule)、用紙が決めて入れる値(sf_form_fixed)
+-- 登録データの空欄(sf_form_field)、DB が止めた理由を空欄に結ぶ行(sf_form_rule)、登録データが決めて入れる値(sf_form_fixed)
 
--- 記入用紙の欄。1 行が 1 つの欄で、何回目の用紙か、並び、書き方、例、選べる値の出所
+-- 登録データの欄。1 行が 1 つの欄で、何回目の登録データか、並び、書き方、例、選べる値の出所
 CREATE TABLE sf_form_field (
   form_round INTEGER NOT NULL CHECK (form_round IN (1, 2, 3)), blank TEXT NOT NULL, seq INTEGER NOT NULL, help TEXT NOT NULL, example TEXT NOT NULL CHECK (length(example) > 0), choices TEXT,
   PRIMARY KEY (form_round, blank)
 ) STRICT, WITHOUT ROWID;
--- DB が断ったときに、直す欄を示すための対応。1 行が、決まりと表の組と、用紙の欄
+-- DB が断ったときに、直す欄を示すための対応。1 行が、決まりと表の組と、登録データの欄
 CREATE TABLE sf_form_rule (rule TEXT NOT NULL, target TEXT NOT NULL, form_round INTEGER NOT NULL CHECK (form_round IN (0, 1, 2, 3)), blank TEXT NOT NULL, PRIMARY KEY (rule, target)) STRICT, WITHOUT ROWID;
 -- 書き手に聞かず、登録のときに入れる定型の名前と文
 CREATE TABLE sf_form_fixed (name TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
@@ -70,7 +70,7 @@ INSERT INTO sf_form_field(form_round, seq, blank, help, example, choices) VALUES
   (3, 55, 'プログラム[].読むもの', '', '引数のファイル', NULL),
   (3, 56, 'プログラム[].書くもの', 'なしのときは「なし」', 'なし', NULL),
   (3, 57, 'プログラム[].終了コード', '0 と、それ以外の意味', '0 は数えた。1 は読めない', NULL),
-  (3, 58, 'プログラム[].本体のファイル', '本体のコードを書いたファイルのパス(用紙のフォルダから)。先頭の目的の 5 行は自動で付ける。止まるときは、そのまま書いた文と終了コードを 1 行に書く(例: console.error(`理由: ${e.message}`); process.exit(1);)', 'count-lines.mjs', NULL),
+  (3, 58, 'プログラム[].本体のファイル', '本体のコードを書いたファイルのパス(登録データのフォルダから)。先頭の目的の 5 行は自動で付ける。止まるときは、そのまま書いた文と終了コードを 1 行に書く(例: console.error(`理由: ${e.message}`); process.exit(1);)', 'count-lines.mjs', NULL),
   (3, 59, 'プログラム[].テストのファイル', 'テストのコードを書いたファイルのパス。node で実行して、失敗したら 0 でない終了コードになる。一時フォルダを作るテストは、終わるときに消す(例: process.on(''exit'', () => fs.rmSync(d, { recursive: true, force: true }));)。テストは DB に持ち、配るスキルには入らない。登録の前の試しのフォルダでは、テストは本体の 1 つ下のフォルダに置くので、本体は、テストのファイルから見た ../<プログラムのファイル名>(例: new URL(''../count-lines.mjs'', import.meta.url))で読む。登録の前に、この形で動かし、失敗したら登録を断る', 'count-lines.test.mjs', NULL);
 INSERT INTO sf_form_rule(rule, target, form_round, blank) VALUES
   ('step のない phase', '', 2, 'phase[].step[]'),
@@ -113,7 +113,7 @@ INSERT INTO sf_form_rule(rule, target, form_round, blank) VALUES
   ('見本のファイルに', '', 1, '出力[].見本の中身');
 INSERT INTO sf_form_fixed(name, value) VALUES
   ('phase1 名', '全スキル共通の決まりの読み込みと前提ツールの準備'),
-  ('phase1 条件 道具', '前提ツールの確かめのコマンド(step 1-2。インストールしたときは step 1-4)の最後の終了コードが、0 である。'),
+  ('phase1 条件 前提ツール', '前提ツールの確かめのコマンド(step 1-2。インストールしたときは step 1-4)の最後の終了コードが、0 である。'),
   ('phase1 条件', '全スキル共通の決まりが、文脈に読み込まれている。'),
   ('phase2 名', '入力の確定'),
   ('step2-1 名', '依頼を読み取る'),
@@ -139,7 +139,7 @@ INSERT INTO sf_form_field(form_round, seq, blank, help, example, choices) VALUES
   (2, 916, 'phase[].step[].判断.結果の欄[].決まりの元', '種類が「文章」の欄だけ書く。規約や決まりの文を書き写す欄は元の文書の名前、ほかは「なし」', 'なし', NULL);
 
 -- step の間で渡す値と、登録時の通しの実行。schema.sql のあとに当てる(確かめ/lib.mjs の openDb)
--- 用紙から登録するスキル。この行があるスキルだけに、下の決まりを当てる
+-- 登録データから登録するスキル。この行があるスキルだけに、下の決まりを当てる
 CREATE TABLE sf_form_skill (skill TEXT PRIMARY KEY REFERENCES skill(name) ON UPDATE CASCADE ON DELETE CASCADE) STRICT, WITHOUT ROWID;
 -- 渡す値の 1 つが 1 行。作る step、書き手、形、渡すファイル
 
@@ -171,7 +171,7 @@ CREATE TABLE sf_e2e_value (skill TEXT NOT NULL, content_hash TEXT NOT NULL, name
 
 -- step の、スキル全体の中での順番
 CREATE VIEW sf_step_pos AS SELECT s.skill, s.step_key, s.name, s.kind, p.seq * 1000 + s.seq AS pos FROM step s JOIN phase p ON p.skill = s.skill AND p.phase_key = s.phase_key;
--- 値の受け渡しが決まりに合わない所。1 行が、用紙の step の欄と、理由
+-- 値の受け渡しが決まりに合わない所。1 行が、登録データの step の欄と、理由
 CREATE VIEW sf_flow_bad AS
 SELECT u.skill, u.step_key, '使う値' AS field, '「' || u.name || '」は、この step より前の step が作っていない(作る step: ' || m.name || ')' AS why
   FROM step_value_use u JOIN sf_value_flow f ON f.skill = u.skill AND f.name = u.name JOIN sf_step_pos m ON m.skill = f.skill AND m.step_key = f.step_key JOIN sf_step_pos c ON c.skill = u.skill AND c.step_key = u.step_key WHERE c.pos <= m.pos
@@ -187,7 +187,7 @@ UNION ALL SELECT j.skill, j.step_key, '判断.対象の鍵', '対象の鍵「' |
 -- 引用の欄。1 行が、判定の step の欄と、引用する元(入力の名前。NULL は、もとの行)と、引用が要る答えを選んだか
 CREATE TABLE sf_col_quote (skill TEXT NOT NULL, step_key TEXT NOT NULL, col TEXT NOT NULL, source TEXT, needed INTEGER NOT NULL CHECK (needed IN (0, 1)), PRIMARY KEY (skill, step_key, col),
   FOREIGN KEY (skill, step_key) REFERENCES step(skill, step_key) ON UPDATE CASCADE ON DELETE CASCADE, FOREIGN KEY (skill, source) REFERENCES skill_input(skill, name) ON UPDATE CASCADE) STRICT, WITHOUT ROWID;
--- 使うと宣言した値が文にもコマンドにも出ない所と、拠り所の引用の欄がない所。プログラムの文がそろう、最後の用紙の行(表 sf_form_skill)で見る
+-- 使うと宣言した値が文にもコマンドにも出ない所と、拠り所の引用の欄がない所。プログラムの文がそろう、最後の登録データの行(表 sf_form_skill)で見る
 CREATE VIEW sf_use_bad AS
 SELECT u.skill, u.step_key, '使う値' AS field, '使うと宣言した「' || u.name || '」が、この step の文にもコマンドにも出ない' AS why
   FROM (SELECT skill, step_key, name FROM step_value_use UNION SELECT skill, step_key, input FROM input_use) u
@@ -199,7 +199,7 @@ UNION ALL SELECT i.skill, 's3-1', '使う値', '必須の入力「' || i.name ||
 UNION ALL SELECT q.skill, q.step_key, '判断.引用が要る答え', '「' || q.source || '」は判断の拠り所のファイル。引用が要る答えを書く(どの選択肢の欄の、どの値のときか)' FROM sf_col_quote q
   WHERE q.source IS NOT NULL AND q.needed = 0 AND EXISTS (SELECT 1 FROM step_result r JOIN data_col c ON c.skill = r.skill AND c.thing = r.artifact AND c.type = '選択肢' WHERE r.skill = q.skill AND r.step_key = q.step_key);
 
--- 「何の」のない言葉(表 sf_loose_word)で始まる、入力、出力、値の名前。手順の文に使うと版の登録で止まるので、名前を書いた用紙で断る
+-- 「何の」のない言葉(表 sf_loose_word)で始まる、入力、出力、値の名前。手順の文に使うと版の登録で止まるので、名前を書いた登録データで断る
 CREATE VIEW sf_name_bad AS
 SELECT x.skill, x.field, x.seq, x.step_key, x.name, w.word FROM (
   SELECT skill, '入力' AS field, seq, NULL AS step_key, name FROM skill_input
@@ -216,7 +216,7 @@ UNION ALL SELECT r.skill, r.content_hash, '同梱のテストを動かした記�
 UNION ALL SELECT r.skill, r.content_hash, '値「' || f.name || '」の JSON が、' || f.path || ' に書かれていない(作る step のプログラムの引数と書き先を確かめる)' FROM sf_e2e_run r JOIN sf_value_flow f ON f.skill = r.skill
   WHERE NOT EXISTS (SELECT 1 FROM sf_e2e_command c WHERE c.skill = r.skill AND c.content_hash = r.content_hash AND c.exit_code IS NOT 0)
     AND NOT EXISTS (SELECT 1 FROM sf_e2e_value v WHERE v.skill = r.skill AND v.content_hash = r.content_hash AND v.name = f.name AND v.found <> 'JSON がない')
-UNION ALL SELECT v.skill, v.content_hash, '値「' || v.name || '」の形が「' || f.shape || '」でない(用紙の「作る値の形」か、作るプログラムを直す)' FROM sf_e2e_value v JOIN sf_value_flow f ON f.skill = v.skill AND f.name = v.name WHERE v.found <> 'JSON がない' AND v.found <> f.shape;
+UNION ALL SELECT v.skill, v.content_hash, '値「' || v.name || '」の形が「' || f.shape || '」でない(登録データの「作る値の形」か、作るプログラムを直す)' FROM sf_e2e_value v JOIN sf_value_flow f ON f.skill = v.skill AND f.name = v.name WHERE v.found <> 'JSON がない' AND v.found <> f.shape;
 
 -- 通しの実行が今の中身で合格し、受け渡しの決まりに合わない所がないときだけ、版を登録できる。保存用から作り直すときは当てない
 CREATE TRIGGER sf_form_skill_version BEFORE INSERT ON skill_version
@@ -226,7 +226,7 @@ BEGIN
   WHERE NOT EXISTS (SELECT 1 FROM sf_e2e_run r WHERE r.skill = NEW.skill AND r.content_hash = NEW.content_hash) OR EXISTS (SELECT 1 FROM sf_e2e_bad e WHERE e.skill = NEW.skill AND e.content_hash = NEW.content_hash) OR EXISTS (SELECT 1 FROM sf_flow_bad b WHERE b.skill = NEW.skill) OR EXISTS (SELECT 1 FROM sf_name_bad n WHERE n.skill = NEW.skill);
 END;
 
--- 記入用紙の欄の追加と、説明の直し
+-- 登録データの欄の追加と、説明の直し
 INSERT INTO sf_form_field(form_round, seq, blank, help, example, choices) VALUES
   (1, 900, '入力[].見本の中身', '登録の前の通しの実行に使う、この入力の見本。ファイルの入力は、ファイルの中身。誤りのある行も入れる', '日付,費目,金額\n2026-01-05,交通費,1200', NULL),
   (1, 901, '入力[].見本のファイル名', '入力がファイルのパスのときだけ書く', '経費.csv', NULL),
@@ -239,5 +239,5 @@ INSERT INTO sf_form_field(form_round, seq, blank, help, example, choices) VALUES
 
 -- 保存用から作り直すときは、本文を、値の行より先に読む。読み込みの間は、山かっこの値の決まりを当てない
 
--- この表を持つ DB は、記入用紙の拡張を指定したときだけ開く
-INSERT INTO sf_meta(key, value) VALUES('拡張', '記入用紙');
+-- この表を持つ DB は、登録データの拡張を指定したときだけ開く
+INSERT INTO sf_meta(key, value) VALUES('拡張', '登録データ');

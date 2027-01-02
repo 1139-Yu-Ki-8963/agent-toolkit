@@ -30,7 +30,7 @@ test('登録がないときは、ほかの項目を残して最後に加え、�
   assert.equal(hookState(s), 'あり');
   assert.equal(settingsOf(s), null);
 });
-test('古い形の 2 項目を 1 つの新しい項目に置き換え、別の道具のコマンドを残す', opt, () => {
+test('古い形の 2 項目を 1 つの新しい項目に置き換え、別のコマンドを残す', opt, () => {
   const old = (s) => command(`textlint --config ${s.root}/work/linter/.textlintrc.json`);
   const s = stage((x) => ({ hooks: { PostToolUse: [{ matcher: 'Write', hooks: [old(x), command('b')] }, { matcher: 'Bash', hooks: [command('a')] }, { matcher: 'Edit', hooks: [old(x)] }] } }));
   assert.equal(hookState(s), '古い形');

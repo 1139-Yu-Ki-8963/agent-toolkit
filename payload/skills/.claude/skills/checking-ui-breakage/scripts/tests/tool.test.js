@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: tool.js が、.tools/node_modules の道具(mustache、parse5、es-module-lexer)を読めることと、ない道具の名前で「道具がない: <名前>(<パス>)」の Error を投げることを確かめる。
+// 目的: tool.js が、.tools/node_modules のパッケージ(mustache、parse5、es-module-lexer)を読めることと、ないパッケージの名前で「パッケージがない: <名前>(<パス>)」の Error を投げることを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: scripts/tool.js、<スキルのフォルダ>/.tools/node_modules の道具
+// 読むもの: scripts/tool.js、<スキルのフォルダ>/.tools/node_modules のパッケージ
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 使い方: node --test scripts/tests/tool.test.js
@@ -15,21 +15,21 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { SKILL_DIR, TOOLS_DIR, toolPath, tool, parse5, lexer, launchChromium } = require('../tool.js');
 
-test('道具の置き場は、スキルのフォルダの .tools/node_modules とする', () => {
+test('パッケージの置き場は、スキルのフォルダの .tools/node_modules とする', () => {
   assert.equal(SKILL_DIR, path.resolve(__dirname, '..', '..'));
   assert.equal(TOOLS_DIR, path.join(SKILL_DIR, '.tools', 'node_modules'));
   assert.equal(toolPath('mustache'), path.join(TOOLS_DIR, 'mustache'));
 });
 
-test('tool は、CommonJS の道具(mustache)を同期で読む', () => {
+test('tool は、CommonJS のパッケージ(mustache)を同期で読む', () => {
   assert.equal(tool('mustache').render('{{a}}', { a: '値' }), '値');
 });
 
-test('tool は、ない道具の名前とパスを挙げた Error を投げる', () => {
-  assert.throws(() => tool('no-such-tool'), (e) => e instanceof Error && e.message.startsWith('道具がない: no-such-tool(' + toolPath('no-such-tool') + ':'));
+test('tool は、ないパッケージの名前とパスを挙げた Error を投げる', () => {
+  assert.throws(() => tool('no-such-tool'), (e) => e instanceof Error && e.message.startsWith('パッケージがない: no-such-tool(' + toolPath('no-such-tool') + ':'));
 });
 
-test('ない道具の Error は、入れてよいかを聞く step 1-2 へ進むための終了コード 127 を持つ', () => {
+test('ないパッケージの Error は、入れてよいかを聞く step 1-2 へ進むための終了コード 127 を持つ', () => {
   assert.throws(() => tool('no-such-tool'), (e) => e.終了 === 127);
 });
 
@@ -45,7 +45,7 @@ function fakeTools(text) {
 for (const [名, 文, 終了] of [['playwright がない', null, 127], ['Chromium の本体がない', "browserType.launch: Executable doesn't exist at /架空/chrome", 127], ['サンドボックスが起動を止めた', 'browserType.launch: Target page has been closed', undefined]]) {
   test('launchChromium は、' + 名 + 'とき、終了コードの欄を ' + 終了 + ' にする', async () => {
     const dir = fakeTools(文);
-    try { await assert.rejects(launchChromium(dir, {}), (e) => e.終了 === 終了 && e.message.startsWith('道具がない: ') === (終了 === 127)); }
+    try { await assert.rejects(launchChromium(dir, {}), (e) => e.終了 === 終了 && e.message.startsWith('パッケージがない: ') === (終了 === 127)); }
     finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 }
@@ -62,11 +62,11 @@ test('ブラウザを起動するスクリプトは、playwright がないとき
       write('measure.json', m);
       const r = run(s, ...a);
       assert.equal(r.status, 127, s + ' ' + a[0] + '\n' + r.stderr);
-      assert.match(r.stderr, /^理由: 道具がない: playwright/m);
+      assert.match(r.stderr, /^理由: パッケージがない: playwright/m);
       assert.match(r.stderr, /ユーザーが次にすること: step 1-2 へ進む/);
     }
     write('db-run.json', { cwd: dir, photos: 'node ng.js' });
-    write('ng.js', "console.log('Error: 道具がない: playwright(/架空)'); process.exit(1);\n");
+    write('ng.js', "console.log('Error: パッケージがない: playwright(/架空)'); process.exit(1);\n");
     const r = run('run-db-test.js', '--step', 'photos', '--tmp', dir);
     assert.equal(r.status, 127, r.stderr);
     assert.match(r.stderr, /ユーザーが次にすること: step 1-2 へ進む/);

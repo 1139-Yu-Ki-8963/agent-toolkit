@@ -30,7 +30,7 @@ export function localDate(d) {
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 }
 
-// git の中身と、入れた道具とパッケージは、調べた成果ではないので集めない
+// git の中身と、入れたパッケージは、調べた成果ではないので集めない
 const SKIPPED = new Set(['.git', '.tools', 'node_modules']);
 
 // 更新日が当日のファイル。リンクはたどらない

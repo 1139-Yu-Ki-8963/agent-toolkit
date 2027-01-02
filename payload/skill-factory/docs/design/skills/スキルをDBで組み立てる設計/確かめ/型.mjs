@@ -3,7 +3,7 @@ import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { ren
 export { shapeOf, split };
 const all = (db, s, ...a) => db.prepare(s).all(...a); const one = (db, s, ...a) => db.prepare(s).get(...a);
 const put = (db, t, o) => { const k = Object.keys(o); return db.prepare(`INSERT INTO ${t} (${k.join(',')}) VALUES (${k.map(() => '?').join(',')})`).run(...k.map((n) => o[n])); };
-// 地の文の道具の名前(表 tool。長い名前を先に当てる)と、一覧(定型文.tsv)の定型文。DB ごとに useForms で入れ替える
+// 地の文のツールの名前(表 tool。長い名前を先に当てる)と、一覧(定型文.tsv)の定型文。DB ごとに useForms で入れ替える
 let named = []; let ofOp = () => null; const memo = new Map(); const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // 値の入る所に当たる字。ふつうは句点を含まない。` と「」で囲んだ所は、split が中で文を分けないので、囲みの中の句点も値にする(値にしないと、値だけが違う同じ形の定型文を、もう 1 つ作ろうとして UNIQUE に断られる)。穴の値の全部が、1 つの「…。…」のときも、同じ(値の一部だけが「…。…」のときは受けない。長い文が、短い形に割れるため)
 const QUOTED = { '`': ['`', '[^`]+'], '「': ['」', '[^」]+'] };
@@ -63,19 +63,19 @@ function pieces(db, skill, s) {
   const named = (x, kinds) => {
     for (const [t, col] of [['step_value', 'value_name'], ['skill_artifact', 'artifact_name'], ['skill_input', 'input_name'], ['skill_output', 'output_name']]) if (one(db, `SELECT 1 FROM ${t} WHERE skill = ? AND name = ?`, skill, x)) return { kind: '受け渡す値', skill, [col]: x };
     if (kinds.includes('章')) { const c = one(db, 'SELECT r.component c FROM reference_chapter r JOIN skill_file f ON f.component = r.component WHERE f.skill = ? AND r.title = ? ORDER BY 1', skill, x); if (c) return { kind: '章', component: c.c, chapter: x }; }
-    if (kinds.includes('道具') && one(db, 'SELECT 1 FROM tool WHERE name = ?', x)) return { kind: '道具', tool: x };
-    if (kinds.includes('道具') && one(db, 'SELECT 1 FROM skill WHERE name = ?', x)) return { kind: 'スキル', skill_name: x };
+    if (kinds.includes('ツール') && one(db, 'SELECT 1 FROM tool WHERE name = ?', x)) return { kind: 'ツール', tool: x };
+    if (kinds.includes('ツール') && one(db, 'SELECT 1 FROM skill WHERE name = ?', x)) return { kind: 'スキル', skill_name: x };
     return null;
   };
   for (const m of s.matchAll(/⟦(\d+)⟧|(?<=「)[^」「⟦<`]+(?=」)|(?<=<)[^<>⟦]+(?=>)|(?<=`)[A-Za-z0-9._-]+(?=`)|\d+(?:\.\d+)*/g)) {
     let p; if (m[1]) { const r = one(db, 'SELECT target FROM ref WHERE skill = ? AND ref_no = ?', skill, Number(m[1])); if (!r) continue; p = { kind: /step/.test(r.target) ? 'step' : /ファイル/.test(r.target) ? 'ファイル' : '章', skill, ref_no: Number(m[1]) }; }
-    else if (s[m.index - 1] === '「') p = named(m[0], ['章']); else if (s[m.index - 1] === '<') p = named(m[0], []); else if (s[m.index - 1] === '`' && s[m.index + m[0].length] === '`') p = named(m[0], ['道具']);
+    else if (s[m.index - 1] === '「') p = named(m[0], ['章']); else if (s[m.index - 1] === '<') p = named(m[0], []); else if (s[m.index - 1] === '`' && s[m.index + m[0].length] === '`') p = named(m[0], ['ツール']);
     if (p === undefined && /^\d/.test(m[0])) p = { kind: /終了コード(が)?\s*$/.test(s.slice(0, m.index)) ? '終了コード' : '数字', literal: m[0] };
     if (!p) continue; lit(s.slice(at, m.index)); out.push(p); at = m.index + m[0].length;
   }
   lit(s.slice(at));
-  // 地の文の道具の名前も、表 tool の行を指す
-  return toolRe ? out.flatMap((p) => { if (p.kind !== '字') return [p]; const r = []; let a = 0; for (const m of p.literal.matchAll(toolRe)) { if (m.index > a) r.push({ kind: '字', literal: p.literal.slice(a, m.index) }); r.push({ kind: '道具', tool: m[0] }); a = m.index + m[0].length; } if (a < p.literal.length) r.push({ kind: '字', literal: p.literal.slice(a) }); return r; }) : out;
+  // 地の文のツールの名前も、表 tool の行を指す
+  return toolRe ? out.flatMap((p) => { if (p.kind !== '字') return [p]; const r = []; let a = 0; for (const m of p.literal.matchAll(toolRe)) { if (m.index > a) r.push({ kind: '字', literal: p.literal.slice(a, m.index) }); r.push({ kind: 'ツール', tool: m[0] }); a = m.index + m[0].length; } if (a < p.literal.length) r.push({ kind: '字', literal: p.literal.slice(a) }); return r; }) : out;
 }
 // 部分の行から、型の文にある字を除き、引数の値だけにする。引数の外に、表を指す部分がある文は、除けない(null)
 function onlyValues(got, s, un) {
@@ -169,7 +169,7 @@ export function importTypes(db, { near = false } = {}) {
 export function addParams(db, id, form, kinds = () => null) {
   const holes = [...form.matchAll(HOLES)].map((m) => m[1]);
   holes.forEach((h, k) => { const g = kinds(k + 1); const only = g?.length === 1 && g[0] !== '終了コード' ? g[0] : null;
-    const kind = h === 'step番号' || (h === '番号' && only === 'step') ? 'step' : h === 'ファイルの名前' ? 'ファイル' : h === '道具の名前' ? '道具' : h === '数字' || h === '章・番号' ? (form.includes('終了コード ⟦数字') ? '終了コード' : '数字') : only ?? '字';
+    const kind = h === 'step番号' || (h === '番号' && only === 'step') ? 'step' : h === 'ファイルの名前' ? 'ファイル' : h === 'ツールの名前' ? 'ツール' : h === '数字' || h === '章・番号' ? (form.includes('終了コード ⟦数字') ? '終了コード' : '数字') : only ?? '字';
     put(db, 'sentence_type_param', { type_id: id, pos: k + 1, name: paramNames(form)[k], kind }); });
 }
 // 出し先の行の文が、文の表から作った文と、1 字も違わないことを確かめる。文の表にない行も、行のない文も断る
@@ -203,7 +203,7 @@ export const beforeTypes = (db) => { useForms(db); const m = new Map(readLines(d
   m.byLine = new Map(all(db, 'SELECT id, skill, tbl, step_key, section, seq, col FROM sentence_line').map((l) => [l.id, m.get(lineKey(l))])); m.lastType = one(db, 'SELECT coalesce(max(id), 0) id FROM sentence_type').id; return m; };
 // 共通の文を使う直しの例。共通の文と、入れる値と、行の全部を共通の文で書く直しを示す
 function useType(db, l, un, s, types, id, before) {
-  const bareValue = (h) => (h.slot === 'step番号' ? h.text.replace(/^step\s*/, '') : h.slot === '章・番号' ? h.text.replace(/\s*章$/, '') : h.raw || h.slot === '番号' || h.slot === '数字' || h.slot === 'ファイルの名前' || h.slot === '道具の名前' ? h.text : h.text.slice(1, -1));
+  const bareValue = (h) => (h.slot === 'step番号' ? h.text.replace(/^step\s*/, '') : h.slot === '章・番号' ? h.text.replace(/\s*章$/, '') : h.raw || h.slot === '番号' || h.slot === '数字' || h.slot === 'ファイルの名前' || h.slot === 'ツールの名前' ? h.text : h.text.slice(1, -1));
   const args = (x, t) => { const f = parseForm(un(x)); const names = all(db, 'SELECT name FROM sentence_type_param WHERE type_id = ? ORDER BY pos', t); return Object.fromEntries(f.holes.map((h, i) => [names[i].name, bareValue(h)])); };
   const parts = split(l.text).map((x) => { const t = types.get(formOf(un(x))); return t ? { ...(parseForm(un(x)).prefix ? { 前: parseForm(un(x)).prefix } : {}), 型: t, 引数: args(x, t) } : un(x); });
   const v = Object.entries(args(s, id)).map(([k, x]) => `${k}=${x}`).join('、');
@@ -233,7 +233,7 @@ export function syncTypes(db, before, fromType, stop, given = new Map(), symbol 
   const miss = new Map(); const adds = [];
   for (const [k, l] of now) {
     if (have.has(k)) continue;
-    const un = resolver(db, l.skill).un; const typed = fromType.has(k) || before.get(k) === l.text || synced.has(k) || /^step_[qc]/.test(l.tbl); // 質問と選択肢は、番号を道具が付ける
+    const un = resolver(db, l.skill).un; const typed = fromType.has(k) || before.get(k) === l.text || synced.has(k) || /^step_[qc]/.test(l.tbl); // 質問と選択肢は、番号をスクリプトが付ける
     // 操作に当たる文は、決まった文ならそのまま通し、違えば、使う決まった文を示す(定型文の番号があっても、版の登録でビュー sentence_op_hit が止める)
     for (const s of split(l.text)) { const t = un(s); const o = op(t); const id = types.get(formOf(t)); if (!id) { miss.set(formOf(t), [l.skill, trim(t), o]); continue; }
       if (!o && !typed && id <= before.lastType && !old.has(bare(l.skill, s))) bad.push(useType(db, l, un, s, types, id, given.get(k) ?? symbol(db, l.skill)(l.text))); }
@@ -251,7 +251,7 @@ export function fillType(db, skill, id, args, stop) {
   // 引数の名前と穴の名前は、過不足なく同じにする(番号がずれた直しが、別の定型文へ、断られずに入るのを防ぐ)
   const given = Object.keys(args ?? {}); const extra = given.filter((k) => !params.some((p) => p.name === k)); if (extra.length || given.length !== params.length) stop(`型 ${id} の穴は ${params.length} 個、引数は ${given.length} 個で、合わない(足りない引数: ${params.filter((p) => !given.includes(p.name)).map((p) => p.name).join('、') || 'なし'}、穴のない引数: ${extra.join('、') || 'なし'})。定型文: ${t.form}`);
   const has = (sql, ...a) => !!one(db, sql, ...a);
-  const known = { 受け渡す値: (v) => has('SELECT 1 FROM (SELECT skill, name FROM step_value UNION ALL SELECT skill, name FROM skill_artifact UNION ALL SELECT skill, name FROM skill_input UNION ALL SELECT skill, name FROM skill_output) WHERE skill = ? AND name = ?', skill, v), 章: (v) => has('SELECT 1 FROM reference_chapter WHERE title = ?', v), 道具: (v) => has('SELECT 1 FROM tool WHERE name = ?', v), スキル: (v) => has('SELECT 1 FROM skill WHERE name = ?', v) };
+  const known = { 受け渡す値: (v) => has('SELECT 1 FROM (SELECT skill, name FROM step_value UNION ALL SELECT skill, name FROM skill_artifact UNION ALL SELECT skill, name FROM skill_input UNION ALL SELECT skill, name FROM skill_output) WHERE skill = ? AND name = ?', skill, v), 章: (v) => has('SELECT 1 FROM reference_chapter WHERE title = ?', v), ツール: (v) => has('SELECT 1 FROM tool WHERE name = ?', v), スキル: (v) => has('SELECT 1 FROM skill WHERE name = ?', v) };
   return t.form.replace(/⟦([^⟧]+)⟧/g, (m, h) => {
     const p = params[i++]; const v = String(args?.[p.name] ?? stop(`型 ${id} の引数 ${p.name}(${p.kind})がない`));
     if (known[p.kind] && !known[p.kind](v)) stop(`型 ${id} の引数 ${p.name}: ${p.kind}の表にない名前: ${v}`);
@@ -270,7 +270,7 @@ export function fillLine(db, skill, parts, stop) {
 }
 // 直し「文を直す」の並びのうち、型がある文に直す物を、直し「型で文を直す」に替える(型と引数から作った文が、元の直しの文と 1 字も違わない文だけを、型にする)
 export function typedOps(db, ops) {
-  const HOLE = { 番号: '(.+?)', 道具の名前: '([^。]+?)', ファイルの名前: '([^\\s、。]+)', コード内の値: '`([^`]+)`', かぎ括弧の名前: '「([^」]+)」', 山括弧の値: '<([^>]+)>', step番号: 'step (.+?)', '章・番号': '(\\d+) 章', 数字: '(\\d+(?:\\.\\d+)*)' };
+  const HOLE = { 番号: '(.+?)', ツールの名前: '([^。]+?)', ファイルの名前: '([^\\s、。]+)', コード内の値: '`([^`]+)`', かぎ括弧の名前: '「([^」]+)」', 山括弧の値: '<([^>]+)>', step番号: 'step (.+?)', '章・番号': '(\\d+) 章', 数字: '(\\d+(?:\\.\\d+)*)' };
   const types = typesOf(db);
   const op = opReader(db);
   const typed = (s) => {

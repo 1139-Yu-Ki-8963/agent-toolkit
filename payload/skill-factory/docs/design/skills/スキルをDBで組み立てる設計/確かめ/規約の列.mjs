@@ -23,7 +23,7 @@ export function registerLegacyExceptions(db) {
 }
 // step の文とコードの中の、node のコマンド。戻り値は、step の名札 → [{ words: node の後ろの語の並び, text: 元のコマンド }]
 // 語の中の ⟦番号⟧ は、指す先(ファイルのパスか、step の名札)に戻す。番号は、出た所ごとに違うので、そのままだと、同じコマンドが違う引数に見える
-// 文の中では ` で囲んだ物、コードでは行(行末の \ は、次の行につなぐ)だけを読む。node で始まらない名指し(例: `確かめる.mjs 道具`)は、コマンドでないので読まない
+// 文の中では ` で囲んだ物、コードでは行(行末の \ は、次の行につなぐ)だけを読む。node で始まらない名指し(例: `確かめる.mjs 前提ツール`)は、コマンドでないので読まない
 export function stepCommands(db, skill) {
   const refs = new Map(q(db, 'SELECT ref_no, target, target_step_key k, target_path p FROM ref WHERE skill = ?', skill).map((r) => [r.ref_no, r.target === 'ファイルの名前' ? r.p && nameOf(r.p) : r.p ?? r.k]));
   const back = (t) => plain(t).replace(/⟦(\d+)⟧/g, (m, n) => refs.get(+n) ?? m); const out = new Map();

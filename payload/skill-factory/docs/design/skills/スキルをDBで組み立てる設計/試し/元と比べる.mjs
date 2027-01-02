@@ -1,7 +1,7 @@
 // 目的: 取り込みの元のフォルダを扱う部品。(1) 元の全ファイルの一覧を作る、(2) 旧/ に写す、(3) 書き出しと 1 ファイルずつ比べて、違いの一覧を作る。置き場.mjs と 登録する.mjs が使う
 // 引数: なし(部品)。読むもの: 渡されたフォルダ。書くもの: 渡された写し先のフォルダ。終了コード: なし
 import fs from 'node:fs'; import path from 'node:path'; import { COMMON_DIR } from '../確かめ/lib.mjs';
-const SKIP = ['.tools', 'node_modules', '.DS_Store']; // 道具のフォルダと、OS が作るファイルは、スキルの中身でない
+const SKIP = ['.tools', 'node_modules', '.DS_Store']; // ツールのフォルダと、OS が作るファイルは、スキルの中身でない
 // フォルダの中の全ファイル。相対のパス → { file, link }。link は、ファイルの代わりに置いたリンク(取り込まない)
 export function sourceFiles(base) {
   const out = new Map(); const walk = (rel) => { for (const e of fs.readdirSync(path.join(base, rel), { withFileTypes: true })) { if (SKIP.includes(e.name)) continue; const p = path.posix.join(rel, e.name); if (e.isDirectory()) walk(p); else out.set(p.normalize('NFC'), { file: path.join(base, p), link: e.isSymbolicLink() }); } };

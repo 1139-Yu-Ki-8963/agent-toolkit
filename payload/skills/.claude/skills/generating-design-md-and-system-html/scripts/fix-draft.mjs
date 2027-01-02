@@ -61,7 +61,7 @@ export function fix(draftText, existingText, result, decidedNames = new Set()) {
   const hexOf = (v) => { const m = String(v).match(/^\{colors\.([^}]+)\}$/); return m ? colors().find((t) => t.name === `colors.${m[1]}`)?.value : v; };
 
   for (const f of result.errorFindings ?? []) {
-    // 解決しない参照の名前は、Google の検査の道具の指摘の文にだけある。
+    // 解決しない参照の名前は、Google の検査のパッケージの指摘の文にだけある。
     const ref = f.message?.match(/^Reference (\{[^}]+\}) does not resolve/)?.[1];
     // 部品の全体を指す場所だけを、部品の指摘として扱う。
     const comp = f.path?.match(/^components\.([^.]+)$/)?.[1];

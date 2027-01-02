@@ -206,6 +206,17 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 文, '', '', 1 F
 -- 渡し忘れた入力を「問題なし」と読み違えないために、要る名前を宣言する
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES ('中身'), ('事実');
+-- ■ ツールのフォルダを消す.sql
+-- 書き出す.mjs の「ツールのフォルダを消す」の合否。消せるのは、このスキルの中の .tools と .npm-cache だけ。材料は {消すツール: [{道, 名, 親}], スキル, 区切り}(親とスキルは実体の道。ないときは null)
+CREATE TABLE 要る入力(名前 TEXT);
+CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
+CREATE VIEW 外れ(番, 道) AS
+SELECT t.key, t.value ->> '$."道"' FROM ファイル f, json_each(f.中身, '$."消すツール"') t
+WHERE f.名前 = '材料' AND (t.value ->> '$."名"' NOT IN ('.tools', '.npm-cache')
+  OR (t.value ->> '$."親"' IS NOT NULL AND t.value ->> '$."親"' IS NOT f.中身 ->> '$."スキル"'
+    AND instr(t.value ->> '$."親"', coalesce(f.中身 ->> '$."スキル"', 'null') || (f.中身 ->> '$."区切り"')) IS NOT 1));
+CREATE VIEW 出す物(名前, 中身) AS
+SELECT '理由', json_quote(iif(count(*) > 0, '消せるのは、このスキルの中の .tools と .npm-cache だけで、' || group_concat(道, '、' ORDER BY 番) || ' は消さない', NULL)) FROM 外れ;
 -- ■ テストケース.sql
 -- テストケースの JSON(結果入りを含む)の合否。形(references/テストケースの JSON の形.schema.json)に合うときだけ、形で書けない決まりを確かめる。何も書かない
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs shared/まとめ.sql/テストケース.sql 元=<テストケースの JSON>。引用がファイルの行にあるかは、確かめる.mjs つながり で確かめる
@@ -520,6 +531,21 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '判定', json_set(f.中身, '$.
 -- 渡し忘れた入力を「問題なし」と読み違えないために、要る名前を宣言する
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES ('判定'), ('一覧');
+-- ■ 前提ツールの版.sql
+-- 使い方: node 確かめる.mjs 前提ツール "<SKILL.md があるフォルダ>" [--prepare|--installed|--installed-again](この決まりは 前提ツール が読む)
+-- 前提ツールが足りないか、版が違うかを決める。事実は 確かめる.mjs が書く(表 ツール、ツールのファイル、ブラウザ)
+CREATE VIEW 足りない(順, 名前) AS
+  SELECT t.順, t.名前 FROM ツール t
+  WHERE (t.区分 = '前提' AND t.コマンド IS NOT 1)
+     OR (t.区分 <> '前提' AND (
+          t.見つかった版 IS NOT t.要る版
+          OR NOT EXISTS (SELECT 1 FROM ツールのファイル f WHERE f.順 = t.順 AND f.在る = 1)
+          -- ブラウザの本体を要るのは、ブラウザのパッケージと、そのパッケージが表にないときの playwright
+          OR ((t.名前 = '@playwright/browser-chromium' OR (t.名前 = 'playwright' AND NOT EXISTS (SELECT 1 FROM ツール b WHERE b.名前 = '@playwright/browser-chromium')))
+              AND NOT EXISTS (SELECT 1 FROM ブラウザ w WHERE w.順 = t.順 AND w.本体 = 1 AND (t.名前 <> '@playwright/browser-chromium' OR w.画面なし = 1)))
+        ));
+-- 断るのは 合格.sql のトリガー。ビュー「問題」に行があるあいだ、表「合格」に行は入らない
+CREATE VIEW 問題(順, 理由) AS SELECT 順, 'ツールが足りないか、版が違う' FROM 足りない;
 -- ■ 同じ中身.sql
 -- 使い方: node 確かめる.mjs まとめ.sql/同じ中身.sql 下書き:=<書く中身のパス> 書いた:=<書いた先のパス> [下書きがないなら合格:=はい] [直し方:=<文>]
 -- check-published.mjs と check-written-setting.mjs の置き換え。書いた先のファイルが、書く中身と同じ字かを確かめる
@@ -688,17 +714,6 @@ UNION ALL SELECT * FROM (SELECT iif(訳 IS 誤り, 実の道, 道) || ' は消�
 CREATE VIEW 出す物(名前, 中身) AS
 SELECT '理由', json_quote((SELECT 理由 FROM 初め))
 UNION ALL SELECT '使う宣言', (SELECT json_group_array(番) FROM 使う宣言);
--- ■ 書き出しの道具の消す物.sql
--- 書き出す.mjs の「道具を消す」の合否。消せるのは、このスキルの中の .tools と .npm-cache だけ。材料は {道具: [{道, 名, 親}], スキル, 区切り}(親とスキルは実体の道。ないときは null)
-CREATE TABLE 要る入力(名前 TEXT);
-CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
-CREATE VIEW 外れ(番, 道) AS
-SELECT t.key, t.value ->> '$."道"' FROM ファイル f, json_each(f.中身, '$."道具"') t
-WHERE f.名前 = '材料' AND (t.value ->> '$."名"' NOT IN ('.tools', '.npm-cache')
-  OR (t.value ->> '$."親"' IS NOT NULL AND t.value ->> '$."親"' IS NOT f.中身 ->> '$."スキル"'
-    AND instr(t.value ->> '$."親"', coalesce(f.中身 ->> '$."スキル"', 'null') || (f.中身 ->> '$."区切り"')) IS NOT 1));
-CREATE VIEW 出す物(名前, 中身) AS
-SELECT '理由', json_quote(iif(count(*) > 0, '消せるのは、このスキルの中の .tools と .npm-cache だけで、' || group_concat(道, '、' ORDER BY 番) || ' は消さない', NULL)) FROM 外れ;
 -- ■ 書く中身の形の外れ.sql
 -- 書く中身が形に合わないときに、出す行と、中止の理由、次にすること、終了コードを決める。書き出す.mjs が流す。材料は {外れ: [文], 先, 形: 形のファイルの名前, 指定: 「形の外れ」({理由, 次, 終了})}。書く中身を JSON として読めないときは {誤り: 解析の文の 1 行目, 先} で、指定は使わない
 CREATE TABLE 要る入力(名前 TEXT);
@@ -714,7 +729,7 @@ SELECT replace(replace(replace(replace(coalesce(j ->> '$."指定"."理由"', '{�
   replace(replace(replace(replace(coalesce(j ->> '$."指定"."次"', 'スキルを最初から実行し直す。'),
     '{先}', j ->> '$."先"'), '{形}', j ->> '$."形"'), '{件数}', (SELECT count(*) FROM 出す行)), '{最初}', (SELECT 文 FROM 出す行 ORDER BY 順 LIMIT 1))
 FROM 材料 WHERE j ->> '$."誤り"' IS NULL
-UNION ALL SELECT (j ->> '$."先"') || ' の形の確かめを実行できない(' || (j ->> '$."誤り"') || ')', '中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する。' FROM 材料 WHERE j ->> '$."誤り"' IS NOT NULL;
+UNION ALL SELECT (j ->> '$."先"') || ' の形の確かめを実行できない(' || (j ->> '$."誤り"') || ')', '中止せずに、AI が、step 1-2 の前提ツールの確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する。' FROM 材料 WHERE j ->> '$."誤り"' IS NOT NULL;
 CREATE VIEW 出す物(名前, 中身)
 AS SELECT '行', json_group_array(文 ORDER BY 順) FROM 出す行
 UNION ALL SELECT '理由', json_quote(理由) FROM 置き換え
@@ -736,14 +751,14 @@ CREATE VIEW 埋めた AS WITH RECURSIVE r(n, i, t) AS (SELECT n, 0, t FROM 元�
 CREATE VIEW 行き先 AS SELECT o.*, つなぐ((SELECT 値 FROM 値 WHERE 名前 = '作業'), e.t) AS 全, e.t AS 型 FROM 出力の行 o JOIN 埋めた e USING (n);
 CREATE VIEW 当たり AS SELECT g.n FROM 行き先 g, json_each(一覧(親(全), 0)) f WHERE 型に合う(名前(全), f.value);
 -- 表「前提ツール」に区分「スキルごとのツール」の行がないスキルは、ツールを入れないので、ツールのフォルダを作らない
-CREATE VIEW 入れない道具 AS SELECT n FROM 元の型 WHERE t = '<ツールのフォルダのパス>/' AND NOT EXISTS (SELECT 1 FROM 文書の行 WHERE s LIKE '|%| スキルごとのツール |%');
+CREATE VIEW 入れないツール AS SELECT n FROM 元の型 WHERE t = '<ツールのフォルダのパス>/' AND NOT EXISTS (SELECT 1 FROM 文書の行 WHERE s LIKE '|%| スキルごとのツール |%');
 CREATE VIEW 中身 AS SELECT g.n, g.名, g.全, f.value AS 子 FROM 行き先 g, json_each(一覧(g.全, 0)) f
   WHERE g.種類 = 'フォルダ' AND instr(g.見分け, '(既にあるファイルと並べて書く)') = 0 AND instr(g.見分け, '(別のスキルを動かす作業用のフォルダ)') = 0;
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT '引数', 'skill と 作業 の 2 つの値がない', 'skill:=<SKILL.md のパス> 作業:=<作業フォルダ> を渡す', 2 WHERE (SELECT count(*) FROM 値 WHERE 名前 IN ('skill', '作業')) < 2
   UNION ALL SELECT '引数', 'SKILL.md を読めない', 'SKILL.md のパスを直す', 2 FROM 値 WHERE 名前 = 'skill' AND 全文(値) IS NULL
   UNION ALL SELECT '最終出力の表の行「' || 名 || '」', '見分け方 ' || 型 || ' の山かっこを埋める値がない', '埋:<名前>:=<値> を引数に追加する', 2 FROM 行き先 WHERE 型 REGEXP '<[^<>]+>'
-  UNION ALL SELECT '最終出力の表の行「' || 名 || '」', 全 || ' に当たるものがない', 'このパスに書いたかを確かめる', 1 FROM 行き先 g WHERE ゼロ可 = 'いいえ' AND NOT 型 REGEXP '<[^<>]+>' AND NOT EXISTS (SELECT 1 FROM 当たり a WHERE a.n = g.n) AND NOT EXISTS (SELECT 1 FROM 入れない道具 d WHERE d.n = g.n)
+  UNION ALL SELECT '最終出力の表の行「' || 名 || '」', 全 || ' に当たるものがない', 'このパスに書いたかを確かめる', 1 FROM 行き先 g WHERE ゼロ可 = 'いいえ' AND NOT 型 REGEXP '<[^<>]+>' AND NOT EXISTS (SELECT 1 FROM 当たり a WHERE a.n = g.n) AND NOT EXISTS (SELECT 1 FROM 入れないツール d WHERE d.n = g.n)
   UNION ALL SELECT '最終出力の表の行「' || 名 || '」', つなぐ(全, 子) || ' が最終出力の表のどの行にも当たらない', '表の行を追加するか、このファイルを書く手順を直す', 1 FROM 中身 c
     WHERE NOT EXISTS (SELECT 1 FROM 引用符 q WHERE q.n = c.n AND k > 0 AND rtrim(t, '/') = 子) AND NOT EXISTS (SELECT 1 FROM 行き先 o WHERE o.n <> c.n AND 親(o.全) = c.全 AND 型に合う(名前(o.全), c.子));
 -- 渡し忘れた入力を「問題なし」と読み違えないために、要る名前を宣言する
@@ -831,21 +846,6 @@ CREATE VIEW 出す物(名前, 中身)
 AS SELECT '理由', json_quote((中身 ->> '$."道"') || ' を読めない(' || (中身 ->> '$."誤り"') || ')') FROM ファイル WHERE 名前 = '材料'
 UNION ALL SELECT '次', json_quote(COALESCE(中身 ->> '$."読めないとき"', 'JSON のパスと中身の書き方を確かめてから、もう一度実行する')) FROM ファイル WHERE 名前 = '材料'
 UNION ALL SELECT '終了', json_quote(COALESCE(中身 ->> '$."中止の終了"', 1)) FROM ファイル WHERE 名前 = '材料';
--- ■ 道具の版.sql
--- 使い方: node 確かめる.mjs 道具 "<SKILL.md があるフォルダ>" [--prepare|--installed|--installed-again](この決まりは 道具 が読む)
--- 道具が足りないか、版が違うかを決める。事実は 確かめる.mjs が書く(道具、道具のファイル、ブラウザ)
-CREATE VIEW 足りない(順, 名前) AS
-  SELECT t.順, t.名前 FROM 道具 t
-  WHERE (t.区分 = '前提' AND t.コマンド IS NOT 1)
-     OR (t.区分 <> '前提' AND (
-          t.見つかった版 IS NOT t.要る版
-          OR NOT EXISTS (SELECT 1 FROM 道具のファイル f WHERE f.順 = t.順 AND f.在る = 1)
-          -- ブラウザの本体を要るのは、ブラウザのパッケージと、そのパッケージが表にないときの playwright
-          OR ((t.名前 = '@playwright/browser-chromium' OR (t.名前 = 'playwright' AND NOT EXISTS (SELECT 1 FROM 道具 b WHERE b.名前 = '@playwright/browser-chromium')))
-              AND NOT EXISTS (SELECT 1 FROM ブラウザ w WHERE w.順 = t.順 AND w.本体 = 1 AND (t.名前 <> '@playwright/browser-chromium' OR w.画面なし = 1)))
-        ));
--- 断るのは 合格.sql のトリガー。ビュー「問題」に行があるあいだ、表「合格」に行は入らない
-CREATE VIEW 問題(順, 理由) AS SELECT 順, '道具が足りないか、版が違う' FROM 足りない;
 -- ■ 順に動かすの受け渡し.sql
 -- 目的: 順に動かす.mjs が受け渡す JSON(手順 {"形を確かめて読む"} と、流れの「値の形」が 受け渡し の値のファイル)が、読めるか、JSON か、形のファイルに合うかを決める
 -- 引数(表「ファイル」の 材料): 道(JSON のパス)、形(形のファイルの名前)、次(止めるときの、ユーザーが次にすること。ないときは、もう一度返事をする文)と、次のどれか 1 つ。符号(読めなかったときの e.code)、誤り(JSON として読めなかったときの e.message)、外れ(確かめる.mjs の runShape が返した {code, lines})。
@@ -880,7 +880,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT 道, CASE WHEN 符号 = 'ENOENT' THEN 道 || ' がない。' ELSE 道 || ' を読めない(' || 符号 || ')。' END,
     CASE WHEN 符号 = 'ENOENT' THEN 次 ELSE 道 || ' の権限と、ファイルであることを確かめてから、もう一度返事をする。' END, 2 FROM 入 WHERE 符号 IS NOT NULL
   UNION ALL SELECT 道, 道 || ' を JSON として読めない(' || CASE WHEN instr(誤り, char(10)) > 0 THEN substr(誤り, 1, instr(誤り, char(10)) - 1) ELSE 誤り END || ')。', 次, 2 FROM 入 WHERE 誤り IS NOT NULL
-  UNION ALL SELECT 道, 道 || ' の形の確かめを実行できない。', '中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する。', 2 FROM 入 WHERE 結果 = 2
+  UNION ALL SELECT 道, 道 || ' の形の確かめを実行できない。', '中止せずに、AI が、step 1-2 の前提ツールの確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する。', 2 FROM 入 WHERE 結果 = 2
   UNION ALL SELECT 道, 道 || ' の中身が、形のファイル ' || 形 || '.schema.json に合わない(' || (SELECT count(*) FROM 行) || ' 件。' || (SELECT 文 FROM 行 ORDER BY k LIMIT 1) || ')。', 次, 2
     FROM 入 WHERE 結果 NOT IN (0, 2) AND EXISTS (SELECT 1 FROM 行)
   UNION ALL SELECT * FROM 手順の問題;

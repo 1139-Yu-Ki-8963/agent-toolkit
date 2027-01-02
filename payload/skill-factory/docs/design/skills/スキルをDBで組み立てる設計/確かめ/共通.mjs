@@ -2,7 +2,7 @@
 // 読むもの: 引数か環境変数 SKILLS_ROOT のフォルダ(payload/skills/.claude/skills の写し)。環境変数 EXTRA_SKILLS のフォルダ(: で区切る、追加のスキルのフォルダ)
 // 書くもの: なし
 import { openForms } from './文の形.mjs';
-import { commonRows, lintKeys } from '../試し/文を調べる.mjs';
+import { commonRows, lintKeys, wordFindings, wordKeys } from '../試し/文を調べる.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -74,9 +74,9 @@ export function registerTestParts(db) {
 // 全スキルを 1 つの DB に入れる。取り込めないスキルは、形「そのほか」として、SKILL.md も部品で持つ
 export function loadAll(skills, db = openDb(), opt = {}) {
   const by = new Map(skills.map((s) => [s.name, s]));
-  // 部品にしないファイル: DB から組み立てるファイルと、書き出しのあとにほかの道具が作る guide.html
+  // 部品にしないファイル: DB から組み立てるファイルと、書き出しのあとにほかのスクリプトが作る guide.html
   // 認定.json は、どのスキルでも、検査の状態のビューから作る
-  const sourceOf = (skill, p) => { if (p === CERT_PATH) return '組み立て'; const m = by.get(skill).model; if (!m) return '部品'; if (p === 'SKILL.md' || p === FLOW_PATH || (p === COND_PATH && m.docs.cond) || (p === GUIDE_PATH && m.docs.guide)) return '組み立て'; return p === GUIDE_HTML && m.docs.guide ? 'ほかの道具が作る' : '部品'; };
+  const sourceOf = (skill, p) => { if (p === CERT_PATH) return '組み立て'; const m = by.get(skill).model; if (!m) return '部品'; if (p === 'SKILL.md' || p === FLOW_PATH || (p === COND_PATH && m.docs.cond) || (p === GUIDE_PATH && m.docs.guide)) return '組み立て'; return p === GUIDE_HTML && m.docs.guide ? 'ほかのスクリプトが作る' : '部品'; };
   const generated = (skill, p) => sourceOf(skill, p) !== '部品';
   // 旧のスキルの取り込みの間は、旧にもある違反を止めるトリガーを止める(表 legacy_load に行がある間)
   db.exec('BEGIN; PRAGMA defer_foreign_keys = ON; INSERT INTO legacy_load(id) VALUES(1);');
@@ -159,16 +159,16 @@ export function loadAll(skills, db = openDb(), opt = {}) {
   return { db, groups, place, renamed, needs, templated, toolGaps, ruleFit, reasons, rows, listed, types };
 }
 
-// 直す前のスキルのフォルダ(1 本か一覧。隣に 共通/ がある)の文にあった、textlint の指摘のキー。登録のコマンドが、前からある指摘を断らないために使う。
+// 直す前のスキルのフォルダ(1 本か一覧。隣に 共通/ がある)の文にあった、textlint の指摘と、書かない語の指摘のキー。登録のコマンドが、前からある指摘を断らないために使う。
 // SKILL.md のないフォルダ(新しいスキル)は、共通のフォルダの文だけを見る。共通の前からある禁止語で、新しいスキルを断らないためである
 export function keptHits(dirs) {
-  const list = [dirs].flat(); if (!list.length) return []; const common = readCommon(path.dirname(list[0])); const had = list.filter((d) => fs.existsSync(path.join(d, 'SKILL.md')));
-  const db = had.length ? loadAll(had.map((d) => readOne(d)), undefined, { common, part: true, stamp: false }).db : null; try { return lintKeys(db, commonRows(common)) ?? []; } finally { db?.close(); }
+  const list = [dirs].flat(); if (!list.length) return null; const common = readCommon(path.dirname(list[0])); const had = list.filter((d) => fs.existsSync(path.join(d, 'SKILL.md')));
+  const db = had.length ? loadAll(had.map((d) => readOne(d)), undefined, { common, part: true, stamp: false }).db : null; try { return { textlint: lintKeys(db, commonRows(common)) ?? [], 書かない語: db ? wordKeys(wordFindings(db)) : [] }; } finally { db?.close(); }
 }
 // 今の管理 DB(catalog.sql)の検査の履歴を、全件入れる。中身の値が、スキルの版の中身の値と同じ行は、その版を指す
 // 取り込んだスキルにない名前(廃止したスキルと、前の名前)は、「廃止」のスキルとして登録して、履歴の行を残す。前の名前の履歴は、前の名前のまま残す(今の名前へは付け替えない)
 // 入れないのは、opt.elsewhere の名前(元のフォルダの隣にあって、まだ取り込んでいないスキル)だけ。名前と行の数を、戻り値の waiting に返す
-// 今の検査の道具の、前の検査の結果を取り込む。取り込みの間は、取り込み中の記録を入れる(前の検査の結果は、guide.html の中身を DB に持つ前の物なので、検査の結果の登録を止めるトリガーを通さない)
+// 今の検査のプログラムの、前の検査の結果を取り込む。取り込みの間は、取り込み中の記録を入れる(前の検査の結果は、guide.html の中身を DB に持つ前の物なので、検査の結果の登録を止めるトリガーを通さない)
 export function importHistory(db, catalogPath, opt) { db.exec('INSERT INTO legacy_load(id) VALUES(1)'); try { return importHistoryRows(db, catalogPath, opt); } finally { db.exec('DELETE FROM legacy_load'); } }
 export function importHistoryRows(db, catalogPath, opt = {}) {
   const cat = new DatabaseSync(':memory:'); cat.exec(fs.readFileSync(catalogPath, 'utf8')); const names = new Set(q(db, 'SELECT name FROM skill').map((r) => r.name)); const stat = { checks: 0, withVersion: 0, problems: 0, retired: [], waiting: {} };

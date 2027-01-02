@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('../画面の記録.mjs', import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rsc-dispatch-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-// 写真の道具は、スキルの .tools がない作業フォルダでは、共有の置き場(SKILL_DATA_CHECK_TOOLS)を使う
+// 写真を扱うパッケージは、スキルの .tools がない作業フォルダでは、共有の置き場(SKILL_DATA_CHECK_TOOLS)を使う
 const tools = process.env.RSC_TOOLS || process.env.SKILL_DATA_CHECK_TOOLS;
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, ...(tools ? { RSC_TOOLS: tools } : {}) } });
 

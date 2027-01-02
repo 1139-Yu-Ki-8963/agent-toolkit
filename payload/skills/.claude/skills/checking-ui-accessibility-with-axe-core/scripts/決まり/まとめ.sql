@@ -77,7 +77,7 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '稼働中のURL', json_quote((S
 CREATE TABLE IF NOT EXISTS 要る入力(名前 TEXT);
 CREATE TABLE IF NOT EXISTS 渡す件 AS SELECT key AS i, value ->> '名' AS 名, value ->> '形' AS 形, value ->> '道' AS 道, value ->> '次' AS 次 FROM json_each((SELECT 値 FROM 値 WHERE 名前 = '読む'));
 CREATE TABLE 読 AS SELECT *, CASE WHEN j IS NOT NULL THEN 形の外れ((SELECT 値 FROM 値 WHERE 名前 = 'スキルのフォルダ') || '/references/' || 形 || '.schema.json', 道) END AS 外れ FROM (SELECT *, 読み解く(全文(道)) AS j FROM 渡す件);
--- 原因ごとにユーザーがすることが違うので、読めない、形に合わない、確かめる道具がない、を分ける
+-- 原因ごとにユーザーがすることが違うので、読めない、形に合わない、確かめるパッケージがない、を分ける
 CREATE VIEW 渡しの問題(場所, 理由, 直し方, 終了) AS SELECT 場所, 理由, 直し方, 終了 FROM (
   SELECT 0 AS 組, i, 場所,
     CASE WHEN 誤り IS NOT NULL THEN '想定していない失敗が起きた(' || 誤り || ')' ELSE 名 || ': ' || 場所 || iif(在る, ' の中身が、この回の検査結果と違う', ' がない') END AS 理由,

@@ -172,11 +172,11 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '答え', CASE 中身 ->> '$."�
   FROM ファイル WHERE 名前 = '結果';
 -- ■ 分ける.sql
 -- 追加と変更の語の例文と、前の試験で通らなかった項目の例文の形態素を、同じ語の今の項目と並べて出し、番号と形の一覧.json を書く
--- 使い方: node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" 決まり/まとめ.sql/分ける.sql --事実 道具を動かす.mjs 動作:=分ける 一時:=<一時フォルダのパス> ツール:=<ツールのフォルダのパス>。作業フォルダで実行する
+-- 使い方: node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" 決まり/まとめ.sql/分ける.sql --事実 形態素解析と検査を動かす.mjs 動作:=分ける 一時:=<一時フォルダのパス> ツール:=<ツールのフォルダのパス>。作業フォルダで実行する
 -- 終了コード: 0 は出した。1 は JSON が形に合わない。2 は引数の不足。5 は、読めないか書けない。8 は前提ツールの kuromojin がないか、壊れている
 -- 先に: まとめ.sql/登録の状態.sql
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '一時フォルダ', 理由, 次, 終了 FROM (
-  SELECT * FROM 共通の止まり UNION ALL SELECT 順, 理由, 次, 終了 FROM 止まる WHERE 名 = '試験の結果' UNION ALL SELECT * FROM 道具の止まり) ORDER BY 順;
+  SELECT * FROM 共通の止まり UNION ALL SELECT 順, 理由, 次, 終了 FROM 止まる WHERE 名 = '試験の結果' UNION ALL SELECT * FROM 動かない止まり) ORDER BY 順;
 CREATE TABLE 通らない AS SELECT e.key AS i, e.value ->> '語' AS 語, e.value ->> '使い方' AS 使い方, e.value -> '例文' AS 例文 FROM 読, json_each(j, '$.項目') e WHERE 名 = '試験の結果' AND e.value ->> '合否' = '通らない';
 -- 変更の内容にない今の項目を直す組が 2 件以上あっても区別できるように、今の項目 1 件ごとに、変更の件数のあとの番号を割り当てる
 CREATE TABLE 直す番号 AS SELECT n, n + (SELECT count(*) FROM 頼) AS 番 FROM 項;
@@ -210,16 +210,16 @@ CREATE TABLE 開き AS SELECT group_concat(j.value ->> '語', '、') 語 FROM �
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '追加か変更かが決まらない語がある(' || 語 || ')', '挙がった語を新しく追加するのか、今の登録を変えるのかを書き加えてから、もう一度依頼する', 6 FROM 開き WHERE 語 IS NOT NULL;
 -- ■ 書いたあと.sql
 -- 書いた辞書と設定と settings.json が案と同じ中身かと、登録した hook のスクリプトが動くかを確かめる
--- 使い方: node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" 決まり/まとめ.sql/書いたあと.sql --事実 道具を動かす.mjs 動作:=書いたあと 一時:=<一時フォルダのパス> ツール:=<ツールのフォルダのパス>。作業フォルダで実行する
+-- 使い方: node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" 決まり/まとめ.sql/書いたあと.sql --事実 形態素解析と検査を動かす.mjs 動作:=書いたあと 一時:=<一時フォルダのパス> ツール:=<ツールのフォルダのパス>。作業フォルダで実行する
 -- 終了コード: 0 は同じで動く。1 は JSON が形に合わない。2 は引数の不足。5 は読めない。6 は中身が案と違う。7 は hook が動かない。8 は前提ツールがないか、壊れている
 -- 先に: まとめ.sql/登録の状態.sql
 CREATE VIEW 違う AS SELECT group_concat(道, '、' ORDER BY i) AS s FROM 今 WHERE 案 IS NOT NULL AND 案 <> 'null' AND 鍵(json_object('x', json(案)), 'x', '') <> 鍵(json_object('x', json(j)), 'x', '');
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '一時フォルダ', 理由, iif(終了 = 7, (SELECT 設定 FROM 登録) || ' が使う規則が、ツールのフォルダにあるかを確かめてから、もう一度実行する', 次), 終了 FROM (
   SELECT * FROM 共通の止まり
   UNION ALL SELECT 45, 案道 || ' を読めないか、JSON として解析できない' || coalesce('(' || JSONの誤り(案道) || ')', ''), 'ファイルのパスと、権限と、JSON の形を確かめてから、もう一度実行する', 5 FROM 今 WHERE 案 IS NULL AND 在るか(案道)
-  UNION ALL SELECT 50, '書いた中身が案と違う(' || s || ')', 'ファイルの権限と、同じファイルを書くほかの道具がないかを確かめてから、もう一度実行する', 6 FROM 違う WHERE s IS NOT NULL
-  UNION ALL SELECT 順, 理由, 次, 終了 FROM 道具の止まり
-  UNION ALL SELECT 70, '登録した hook のスクリプトが、書いた設定で動かない(' || 値.値 || ')', iif(具, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', 設定 || ' の中身を確かめてから、もう一度実行する'), iif(具, 8, 7) FROM 値, ファイル, 登録, (SELECT EXISTS(SELECT 1 FROM ファイル WHERE 名前 = '道具がない' AND 中身 = 'true') AS 具) WHERE 値.名前 = 'hook の一行' AND ファイル.名前 = 'hook の終了' AND 中身 <> '0') ORDER BY 順;
+  UNION ALL SELECT 50, '書いた中身が案と違う(' || s || ')', 'ファイルの権限と、同じファイルを書くほかのプログラムがないかを確かめてから、もう一度実行する', 6 FROM 違う WHERE s IS NOT NULL
+  UNION ALL SELECT 順, 理由, 次, 終了 FROM 動かない止まり
+  UNION ALL SELECT 70, '登録した hook のスクリプトが、書いた設定で動かない(' || 値.値 || ')', iif(具, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', 設定 || ' の中身を確かめてから、もう一度実行する'), iif(具, 8, 7) FROM 値, ファイル, 登録, (SELECT EXISTS(SELECT 1 FROM ファイル WHERE 名前 = 'パッケージがない' AND 中身 = 'true') AS 具) WHERE 値.名前 = 'hook の一行' AND ファイル.名前 = 'hook の終了' AND 中身 <> '0') ORDER BY 順;
 CREATE VIEW 出す物(名前, 中身) AS SELECT '動かす', json_object('ファイル', 解く(道(tmp, 'hook の確かめ.md')), '設定', 設定, '本体', 本体) FROM 場, 登録;
 -- ■ 案.sql
 -- 禁止語の辞書と textlint の設定と hooks の登録の案を、一時フォルダの 案/ に書く。使い方: node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" 決まり/まとめ.sql/案.sql 一時:=<一時フォルダのパス> ツール:=<ツールのフォルダのパス>。作業フォルダで実行する
@@ -235,7 +235,7 @@ CREATE TABLE 新しい項目 AS SELECT json_set(t, '$.hooks[0].command', replace
 CREATE TABLE 古い AS SELECT DISTINCT i FROM フック, 登録 WHERE instr(c, 設定);
 CREATE TABLE 並べる AS
   SELECT DISTINCT i, 1 AS k, v FROM フック WHERE i NOT IN (SELECT i FROM 古い)
-  -- 同じ項目に並ぶ、別の道具のコマンドを消さないように、古い形のコマンドだけを除いて残す
+  -- 同じ項目に並ぶ、別のコマンドを消さないように、古い形のコマンドだけを除いて残す
   UNION ALL SELECT i, 1, json_set(v, '$.hooks', json_group_array(json(hv) ORDER BY k)) FROM フック, 登録 WHERE i IN (SELECT i FROM 古い) AND NOT instr(c, 設定) GROUP BY i, v
   UNION ALL SELECT ifnull((SELECT min(i) FROM 古い), 1e9), 0, v FROM 新しい項目;
 CREATE VIEW 設定の案 AS SELECT json_set(CASE WHEN ifnull(json_type(j, '$.hooks'), 'null') = 'null' THEN json_set(j, '$.hooks', json('{}')) ELSE j END, '$.hooks.PostToolUse', json((SELECT json_group_array(json(v) ORDER BY i, k) FROM 並べる))) AS v FROM 元, 状態 WHERE hooks <> 'あり';
@@ -293,8 +293,8 @@ UPDATE 止まる SET 理由 = 理由 || coalesce('(' || JSONの誤り(substr(理
 CREATE VIEW 共通の止まり(順, 理由, 次, 終了) AS
   SELECT 0, '引数が 2 つでない', 'node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/登録の状態.sql" 一時:="<一時フォルダのパス>" ツール:="<ツールのフォルダのパス>" の形で実行する', 2 FROM 場 WHERE tmp = '' OR ifnull((SELECT 値 FROM 値 WHERE 名前 = 'ツール'), '') = '' OR EXISTS(SELECT 1 FROM 値 WHERE 名前 = '余り')
   UNION ALL SELECT 順, 理由, 次, 終了 FROM 止まる WHERE 順 < 30;
--- 道具を動かす.mjs が返した、道具が動かない理由
-CREATE VIEW 道具の止まり(順, 理由, 次, 終了) AS SELECT 60, 中身 ->> 0, 中身 ->> 1, ifnull(中身 ->> 2, 5) FROM ファイル WHERE 名前 = '動かない';
+-- 形態素解析と検査を動かす.mjs が返した、パッケージが動かない理由
+CREATE VIEW 動かない止まり(順, 理由, 次, 終了) AS SELECT 60, 中身 ->> 0, 中身 ->> 1, ifnull(中身 ->> 2, 5) FROM ファイル WHERE 名前 = '動かない';
 
 UPDATE 読 SET j = NULL WHERE j = 'null';
 UPDATE 今 SET j = NULL WHERE j = 'null';
@@ -311,7 +311,7 @@ CREATE TABLE フック AS SELECT p.key AS i, p.value AS v, h.key AS k, ifnull(h.
 CREATE TABLE 状態 AS SELECT CASE WHEN EXISTS(SELECT 1 FROM フック, 登録 WHERE instr(c, スクリプト) AND instr(c, 設定) AND instr(c, 本体)) THEN 'あり' WHEN EXISTS(SELECT 1 FROM フック, 登録 WHERE instr(c, 設定)) THEN '古い形' ELSE 'なし' END AS hooks;
 -- ■ 試験する.sql
 -- 辞書の案のすべての項目の例文を textlint で検査した結果から、試験の結果.json を書き、次に行うことと残っている問題を出す
--- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/試験する.sql --事実 道具を動かす.mjs 動作:=試験する 一時:=<一時フォルダのパス> ツール:=<ツールのフォルダのパス>
+-- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/試験する.sql --事実 形態素解析と検査を動かす.mjs 動作:=試験する 一時:=<一時フォルダのパス> ツール:=<ツールのフォルダのパス>
 -- 終了コード: 0 は試した。1 は前の試験の結果が形に合わない。2 は引数の不足。8 は前提ツールがないか、壊れている。5 は、読めないか書けないか、textlint が動かない
 -- 先に: まとめ.sql/登録の状態.sql
 CREATE TABLE 案 AS SELECT 道(tmp, '案') AS 道, 読み解く(全文(道(tmp, '案/ai-words-dict.json'))) AS j FROM 場;
@@ -321,8 +321,8 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '一時フォル
   UNION ALL SELECT 順, 理由, 次, 終了 FROM 止まる WHERE 名 = '試験の結果'
   -- textlint の終了コードが 0 か 1 で、指摘の行を読めたときだけ、検査できたとする
   UNION ALL SELECT 60, 'textlint が検査できない(' || (SELECT 中身 ->> 0 FROM ファイル WHERE 名前 = 'textlint の一行') || ')', iif(具, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', '辞書と設定の JSON の形を確かめてから、もう一度実行する'), iif(具, 8, 5)
-    FROM ファイル, (SELECT EXISTS(SELECT 1 FROM ファイル WHERE 名前 = '道具がない' AND 中身 = 'true') AS 具) WHERE 名前 = 'textlint の終了' AND NOT (中身 IN ('0', '1') AND EXISTS(SELECT 1 FROM ファイル WHERE 名前 = '行'))
-  UNION ALL SELECT * FROM 道具の止まり) ORDER BY 順;
+    FROM ファイル, (SELECT EXISTS(SELECT 1 FROM ファイル WHERE 名前 = 'パッケージがない' AND 中身 = 'true') AS 具) WHERE 名前 = 'textlint の終了' AND NOT (中身 IN ('0', '1') AND EXISTS(SELECT 1 FROM ファイル WHERE 名前 = '行'))
+  UNION ALL SELECT * FROM 動かない止まり) ORDER BY 順;
 CREATE TABLE 辞 AS SELECT e.key AS i, e.value AS v FROM 案, json_each(j, '$.entries') e;
 -- 例文は 1 行おきに書くので、k 番目(0 から数える)の例文は、2k + 1 行目にある
 CREATE TABLE 例 AS SELECT row_number() OVER (ORDER BY i, o, x) - 1 AS k, i, 文, 期待 FROM (

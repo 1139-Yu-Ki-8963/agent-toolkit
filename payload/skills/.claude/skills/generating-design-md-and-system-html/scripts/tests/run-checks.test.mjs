@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/まとめ.sql/check-design-md-draft.sql が、組み立てた下書きを Google の検査の道具(スキルの .tools/)と決まりで検査して 5 つの条件を出し、通るときは終了コード 0、通らないときは 5(--last のときは 1)を返し、決めた値で置き換わった既にある行と、直した箇所を数えないことを確かめる
+// 目的: 決まり 決まり/まとめ.sql/check-design-md-draft.sql が、組み立てた下書きを Google の検査のパッケージ(スキルの .tools/)と決まりで検査して 5 つの条件を出し、通るときは終了コード 0、通らないときは 5(--last のときは 1)を返し、決めた値で置き換わった既にある行と、直した箇所を数えないことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の 決まり/まとめ.sql/check-design-md-draft.sql と tool-facts.mjs と build-design-md.mjs と fix-draft.mjs と make-sample.mjs、スキルの .tools/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -17,7 +17,7 @@ import { writeFixture } from '../make-sample.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const S = [path.join(HERE, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/check-design-md-draft.sql', '--事実', 'tool-facts.mjs'];
 const TOOLS = path.join(HERE, '..', '..', '.tools');
-const SKIP = fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js')) ? false : '道具(.tools/)がない';
+const SKIP = fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js')) ? false : 'パッケージ(.tools/)がない';
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-run-checks-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const RECORD = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.json'), 'utf8');
@@ -43,7 +43,7 @@ test('組み立てた下書きは、5 つの条件がすべて成り立つ', { s
   assert.deepEqual([j.errors, j.contrast.counts.new, j.missing.length, j.violations.length, j.unreflected.length], [0, 0, 0, 0, 0]);
 });
 
-test('検査の道具がないときは、検査し直しのときも、入れてよいかを聞く step へ進む終了コード 8', () => {
+test('検査のパッケージがないときは、検査し直しのときも、入れてよいかを聞く step へ進む終了コード 8', () => {
   const s = setup('no-tool');
   const none = path.join(D, 'ない');
   const at = (env, ...extra) => spawnSync(process.execPath, [...S, `tools:=${none}`, `tmp:=${s.tmp}`, `project:=${s.project}`, ...extra], { encoding: 'utf8', env: { ...process.env, ...env } });
@@ -65,7 +65,7 @@ test('lint の error と、決定の記録の決定が下書きにないとき�
   assert.equal(JSON.parse(fs.readFileSync(path.join(s.tmp, '検査の結果.json'), 'utf8')).pass, false);
   const last = check(s, 'last:=1');
   assert.equal(last.status, 1);
-  assert.match(last.stderr, /^理由: DESIGN.md の下書きが、Google の検査の道具とスクリプトの検査を通らない/);
+  assert.match(last.stderr, /^理由: DESIGN.md の下書きが、Google の検査のパッケージとスクリプトの検査を通らない/);
 });
 
 test('既にある DESIGN.md の行が消えたときは、missing に出る', { skip: SKIP }, () => {

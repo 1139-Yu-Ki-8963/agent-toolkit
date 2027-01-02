@@ -2,12 +2,12 @@
 // 目的: スキルを、スキル管理 DB に登録できるかで確かめる。DB の制約に断られたスキルは、取り込みも公開もしない。integrate.mjs と publish.mjs が呼ぶ。
 // 使い方: node tools/cloud/register-db.mjs <スキルのフォルダ>... [--keep <フォルダ>]
 //   今あるファイルを DB の行として読み込み、制約と安全性の検出を通して版を登録し、DB から書き出したファイルが元と 1 字も違わないことを確かめる。
-//   記入用紙から作ったスキル(用紙が docs/design/skills/記入用紙/<スキル>/ にある)は、今あるファイルを読み込む代わりに、その用紙をもう一度登録し、書き出したファイルを比べる。
-//   用紙の欄には、ファイルに出ない行(出力を作る step など)もあるので、ファイルだけを読み込むより多くの決まりを掛けられる。用紙から登録する入口は form.mjs が持つ。
+//   登録データから作ったスキル(登録データが docs/design/skills/登録データ/<スキル>/ にある)は、今あるファイルを読み込む代わりに、その登録データをもう一度登録し、書き出したファイルを比べる。
+//   登録データの欄には、ファイルに出ない行(出力を作る step など)もあるので、ファイルだけを読み込むより多くの決まりを掛けられる。登録データから登録する入口は form.mjs が持つ。
 //   禁止語は、md のほかに、スクリプト、SQL、HTML、JSON の読まれる文も調べる。断るのは、新しく増えた分だけである。比べる相手は、origin/main にある、同じ名前のスキルとする。そこにない新しいスキルは、禁止語が 1 つでもあれば断る。
 //   登録は一時フォルダで行い、スキルのフォルダは変えない。--keep を付けると、断られた理由と DB を、そのフォルダに残す。
-//   DB の道具は node 22.23.2 だけで動く(別の版の SQLite では、決まりのビューを読めない)ので、setup.mjs が入れた node で動かす。
-// 終了コード: 0 は全部のスキルを登録できた。1 は断られたスキルがあるか、道具が動かない(理由を出す)
+//   スキル管理 DB に登録するスクリプトは node 22.23.2 だけで動く(別の版の SQLite では、決まりのビューを読めない)ので、setup.mjs が入れた node で動かす。
+// 終了コード: 0 は全部のスキルを登録できた。1 は断られたスキルがあるか、登録のスクリプトが動かない(理由を出す)
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,17 +17,17 @@ import { DB_NODE, DB_TOOLS, FORBIDDEN, HOME_REPO, PUBLIC_SKILLS, SHIPPED, TEST_S
 
 const FACTORY_DIR = path.join(HOME_REPO, 'docs/design/skills/新しいskillファクトリー');
 const REGISTER = path.join(FACTORY_DIR, '試し/登録する.mjs');
-// 案内と検査の記録は、中身の登録のあとに別の道具が作る
+// 案内と検査の記録は、中身の登録のあとに案内を作るスクリプトが作る
 const LATER = new Set(['guide.html', 'assets/guide/認定.json']);
 // 作る作業の記録。作業のフォルダのスキルは横に持つが、正本には移さないので、正本では違いとして断る
 const RECORDS = /^(構成の案\.md|依頼の一覧\.md|tests\/.*)$/;
 const AT_ONCE = 3;
-export const FORMS = 'docs/design/skills/記入用紙';
-const FORM_NAME = /^用紙-([123])\.jsonc$/;
-// 用紙のほかに、登録が読むファイル。状態、記録、置き場は、登録のたびに作り直す
+export const FORMS = 'docs/design/skills/登録データ';
+const FORM_NAME = /^登録データ-([123])\.jsonc$/;
+// 登録データのほかに、登録が読むファイル。状態、記録、置き場は、登録のたびに作り直す
 export const isForm = (f) => FORM_NAME.test(f) || f === '新しい定型文.json' || /\.(mjs|js)$/.test(f);
 
-// DB の道具に渡す環境変数。この PC だけの設定を読まずに、同梱の写しを使う
+// スキル管理 DB に登録するスクリプトに渡す環境変数。この PC だけの設定を読まずに、同梱の写しを使う
 export function toolEnv(temp) {
   const names = path.join(temp, '名前.json');
   fs.writeFileSync(names, JSON.stringify(JSON.parse(fs.readFileSync(FORBIDDEN, 'utf8')).forbiddenContent));
@@ -62,26 +62,26 @@ const run = (command, args, o) => new Promise((done, fail) => {
 });
 export const COMMAND = [DB_NODE, '--no-warnings', REGISTER];
 
-// 用紙のフォルダを登録する。DB は temp の下に作る。戻り値の out は、登録できたときの書き出しのフォルダ
+// 登録データのフォルダを登録する。DB は temp の下に作る。戻り値の out は、登録できたときの書き出しのフォルダ
 export async function runForms(work, temp, command = COMMAND, more = {}) {
   const at = (...p) => path.join(temp, 'DB', ...p); fs.rmSync(at(), { recursive: true, force: true }); fs.mkdirSync(at(), { recursive: true });
   const env = { ...toolEnv(temp), XDG_CONFIG_HOME: at('設定'), XDG_DATA_HOME: at('置き場'), SKILL_FACTORY_CONFIG: at('なし.json'), SKILL_DESIGN_DIR: path.join(HOME_REPO, 'docs/design/skills/スキルをDBで組み立てる設計'), SKILLS_ROOT: path.join(HOME_REPO, PUBLIC_SKILLS), ...more };
-  const r = await run(command, ['用紙', work], { cwd: temp, env }); const out = at('置き場/skill-factory/書き出し');
+  const r = await run(command, ['登録データ', work], { cwd: temp, env }); const out = at('置き場/skill-factory/書き出し');
   return { ...r, out: r.status === 0 && fs.existsSync(out) ? out : null };
 }
-// 残した用紙を、1 回目から順に確かめ直して登録する。最後の回だけを動かすと、前の回の用紙の文の指摘(使わない語など)を見ないまま登録できてしまう
+// 残した登録データを、1 回目から順に確かめ直して登録する。最後の回だけを動かすと、前の回の登録データの文の指摘(使わない語など)を見ないまま登録できてしまう
 export async function runKept(work, temp, command, more) {
   fs.writeFileSync(path.join(work, '状態.json'), JSON.stringify({ round: 1, done: false, hashes: {} }));
   for (let n = 1; ; n++) { const r = await runForms(work, temp, command, more); if (r.status !== 0 || r.out || n === 3) return r; }
 }
 async function registerForms(forms, skillDir, temp, command) {
-  const name = path.basename(skillDir); const work = path.join(temp, '用紙'); fs.mkdirSync(work);
+  const name = path.basename(skillDir); const work = path.join(temp, '登録データ'); fs.mkdirSync(work);
   const files = fs.readdirSync(forms).filter(isForm); for (const f of files) fs.copyFileSync(path.join(forms, f), path.join(work, f));
-  if (!files.some((f) => FORM_NAME.test(f))) return [`記入用紙がない: ${forms}`];
+  if (!files.some((f) => FORM_NAME.test(f))) return [`登録データの JSON ファイルがない: ${forms}`];
   const r = await runKept(work, temp, command);
-  if (!r.out) return [`記入用紙を登録できない(${FORMS}/${name}): ${r.text}`];
-  // 用紙が作る構成と共通の部品は、用紙の道具が持つので、スキルのフォルダだけを比べる
-  return fs.existsSync(path.join(r.out, name)) ? differences(r.out, skillDir, false) : [`記入用紙が作るスキルの名前が、${name} でない`];
+  if (!r.out) return [`登録データの JSON ファイルを登録できない(${FORMS}/${name}): ${r.text}`];
+  // 登録データが作る構成と共通の部品は、登録データを登録するスクリプトが持つので、スキルのフォルダだけを比べる
+  return fs.existsSync(path.join(r.out, name)) ? differences(r.out, skillDir, false) : [`登録データの JSON ファイルが作るスキルの名前が、${name} でない`];
 }
 
 export const filesOf = (dir) => new Map(fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
@@ -104,7 +104,7 @@ export function differences(outDir, skillDir, withCommon = true) {
   return bad;
 }
 
-// 戻り値は、断られた理由の行。空なら登録できた。道具が動かないときは、合格にせずに止まる
+// 戻り値は、断られた理由の行。空なら登録できた。登録のスクリプトが動かないときは、合格にせずに止まる
 // 共通のテストは、隣のスキルの見本も読む。配る版には隣のスキルがないので、スキルと共通のフォルダの写しの隣に、見本を並べる
 function withSamples(at, temp) {
   const shared = path.join(at, '../共通'); const name = path.basename(at);
@@ -117,7 +117,7 @@ function withSamples(at, temp) {
 }
 export async function registerDb(skillDir, { keep, command = COMMAND, forms = path.join(HOME_REPO, FORMS), before = SHIPPED ? shippedOf : beforeOf } = {}) {
   const at = path.resolve(skillDir); const name = path.basename(at);
-  if (!fs.existsSync(command[0])) throw new Error(`スキル管理 DB の道具を動かす node がない: ${command[0]}。先に node tools/cloud/setup.mjs を流す`);
+  if (!fs.existsSync(command[0])) throw new Error(`スキル管理 DB に登録するスクリプトを動かす node がない: ${command[0]}。先に node tools/cloud/setup.mjs を流す`);
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-register-')); const work = keep ? path.join(path.resolve(keep), name) : path.join(temp, '作業');
   try {
     // 直し.json が残っていると、元のファイルと違う中身を登録するので、毎回、空から始める

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// 目的: 新しいスキルを、記入用紙からスキル管理 DB に登録し、DB が書き出した SKILL.md とほかのファイルを渡す。スキルのファイルを、手で書く道はない。
+// 目的: 新しいスキルを、登録データからスキル管理 DB に登録し、DB が書き出した SKILL.md とほかのファイルを渡す。スキルのファイルを、手で書く道はない。
 // 使い方: node tools/cloud/form.mjs <作業フォルダ> <スキルを置くフォルダ>
-//   1 回目に動かすと、<作業フォルダ>/用紙-1.jsonc ができる。空欄を埋めて同じコマンドを動かすたびに、DB が確かめて、次の用紙か、直す空欄を出す。
-//   登録できると、<スキルを置くフォルダ>/<スキルの名前>/ に書き出し、用紙を docs/design/skills/記入用紙/<スキルの名前>/ に残す。取り込みと公開は、この用紙をもう一度登録して確かめる(register-db.mjs)。
-//   中身を直すときは、スキルのファイルでなく、残した用紙を直して、<作業フォルダ> をその用紙のフォルダにして、同じコマンドを動かす。
-// 終了コード: 0 は次の用紙を出したか、登録できた。1 は DB が断った(直す空欄を出す)。2 は道具が動かない
+//   1 回目に動かすと、<作業フォルダ>/登録データ-1.jsonc ができる。空欄を埋めて同じコマンドを動かすたびに、DB が確かめて、次の登録データか、直す空欄を出す。
+//   登録できると、<スキルを置くフォルダ>/<スキルの名前>/ に書き出し、登録データを docs/design/skills/登録データ/<スキルの名前>/ に残す。取り込みと公開は、この登録データをもう一度登録して確かめる(register-db.mjs)。
+//   中身を直すときは、スキルのファイルでなく、残した登録データを直して、<作業フォルダ> をその登録データのフォルダにして、同じコマンドを動かす。
+// 終了コード: 0 は次の登録データを出したか、登録できた。1 は DB が断った(直す空欄を出す)。2 は登録のスクリプトが動かない
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,8 +21,8 @@ else {
   try {
     fs.mkdirSync(work, { recursive: true });
     const state = path.join(work, '状態.json');
-    // 残した用紙から直すときは、状態がない。1 回目の用紙から順に、全部を確かめ直す
-    const forms = fs.readdirSync(work).some((f) => /^用紙-[123]\.jsonc$/.test(f));
+    // 残した登録データから直すときは、状態がない。1 回目の登録データから順に、全部を確かめ直す
+    const forms = fs.readdirSync(work).some((f) => /^登録データ-[123]\.jsonc$/.test(f));
     if (fs.existsSync(state)) fs.writeFileSync(state, JSON.stringify({ ...JSON.parse(fs.readFileSync(state, 'utf8')), done: false }));
     const r = forms && !fs.existsSync(state) ? await runKept(work, temp) : await runForms(work, temp);
     console.log(r.text.replace(/^登録した。.*$/m, '登録した。'));
@@ -32,11 +32,11 @@ else {
       fs.cpSync(path.join(r.out, name), made, { recursive: true });
       const keep = path.join(HOME_REPO, FORMS, name);
       if (keep !== work) { fs.rmSync(keep, { recursive: true, force: true }); fs.mkdirSync(keep, { recursive: true }); for (const f of fs.readdirSync(work).filter(isForm)) fs.copyFileSync(path.join(work, f), path.join(keep, f)); }
-      else for (const f of fs.readdirSync(work).filter((n) => ['状態.json', '記録.jsonl'].includes(n) || /^用紙-3\.旧\d+\.jsonc$/.test(n))) fs.rmSync(path.join(work, f));
+      else for (const f of fs.readdirSync(work).filter((n) => ['状態.json', '記録.jsonl'].includes(n) || /^登録データ-3\.旧\d+\.jsonc$/.test(n))) fs.rmSync(path.join(work, f));
       // 配る版だけが、使う人の DB にも残す
       if (KEEP_IN_DB) console.log(await (await import('./keep-in-db.mjs')).keepInDb(name, keep));
-      console.log(`スキルのフォルダ: ${made}\n用紙のフォルダ: ${keep}`);
+      console.log(`スキルのフォルダ: ${made}\n登録データのフォルダ: ${keep}`);
     }
     process.exitCode = r.status === 0 ? 0 : r.status === 1 ? 1 : 2;
-  } catch (e) { stop(`記入用紙の道具が動かない(${e.message})`, '先に node tools/cloud/setup.mjs を流してから、もう一度実行する。'); } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+  } catch (e) { stop(`記入登録データを登録するスクリプトが動かない(${e.message})`, '先に node tools/cloud/setup.mjs を流してから、もう一度実行する。'); } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 }

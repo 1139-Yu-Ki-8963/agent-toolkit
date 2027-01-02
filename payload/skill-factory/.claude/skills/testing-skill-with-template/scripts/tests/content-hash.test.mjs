@@ -25,7 +25,7 @@ try {
   const first = hash();
   assert.match(first, /^[0-9a-f]{12}$/);
   for (const rel of ['guide.html', 'assets/guide/認定.json', 'tests/x.md', '構成の案.md', '依頼の一覧.md', '.tools/package.json', '.DS_Store', 'node_modules/a/index.js', 'scripts/__pycache__/a.pyc']) write(`memo/${rel}`, 'x');
-  assert.equal(hash(), first, '案内、認定、作業の成果物、入れた道具では値が変わらない');
+  assert.equal(hash(), first, '案内、認定、作業の成果物、入れたツールでは値が変わらない');
   write('memo/scripts/tests/a.test.mjs', 'x');
   assert.notEqual(hash(), first, 'scripts/tests/ のファイルを足すと変わる');
   fs.rmSync(path.join(tmp, 'memo/scripts/tests'), { recursive: true });

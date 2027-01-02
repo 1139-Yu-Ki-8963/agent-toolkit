@@ -59,7 +59,7 @@ test('ほかのセッションの、当日のユーザーと AI の文だけを�
     row('user', '前の日の文', yesterday),
     row('user', '順序は A、B にします'),
     row('assistant', [{ type: 'text', text: '原因は欄の説明でした\n\n説明を足します' }, { type: 'tool_use', name: 'x', input: {} }]),
-    row('user', [{ type: 'tool_result', content: '道具の結果' }]),
+    row('user', [{ type: 'tool_result', content: 'ツールの結果' }]),
     row('system', '仕組みの文'),
     '{"書きかけ',
   ].join('\n'));

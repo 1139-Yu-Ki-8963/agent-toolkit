@@ -82,7 +82,7 @@ console.log([
   `比べたファイル: ${count} 件`, `雛形の違反: ${tpl.length} 件`, `規約の違反: ${rule.length} 件`,
 ].join('\n'));
 
-// 結果の JSON は、照合の履歴を記録する道具が読む。書き先が対象のスキルの中だと照合の対象が変わるので、外だけに書く
+// 結果の JSON は、照合の履歴を記録するスクリプトが読む。書き先が対象のスキルの中だと照合の対象が変わるので、外だけに書く
 if (resultFile) {
   const real = fs.realpathSync(D);
   const target = path.resolve(resultFile);

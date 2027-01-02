@@ -24,7 +24,7 @@ for (const name of JSON.parse(スキル.read(new URL('./表/same-as-designing.js
   });
 }
 
-// 規約集 skill-writing-rule の規則「形のファイルと、確かめの道具」: 同じ JSON を読み書きするスキルは、同じ中身の形のファイルとつながりの一覧を持つ
+// 規約集 skill-writing-rule の規則「形のファイルと、確かめのスクリプト」: 同じ JSON を読み書きするスキルは、同じ中身の形のファイルとつながりの一覧を持つ
 for (const rel of ['references/テストケースの JSON の形.schema.json', 'references/テストケースの JSON の形.つながり.json']) {
   test(`${rel} は、designing-black-box-test-cases の ${rel} と 1 字も違わない`, { skip: !スキル.exists(at(path.join(mine, '..', '..', 'designing-black-box-test-cases'), rel)) && '隣のフォルダに designing-black-box-test-cases がない' }, () => {
     assert.ok(スキル.read(at(path.join(mine, '..'), rel)).equals(スキル.read(at(path.join(mine, '..', '..', 'designing-black-box-test-cases'), rel))), `${rel} の中身が違う`);

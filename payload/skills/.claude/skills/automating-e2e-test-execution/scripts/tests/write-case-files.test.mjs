@@ -45,7 +45,7 @@ const run = (e2e, mode, obj, stage = '結合') => {
   w(json, typeof obj === 'string' ? obj : JSON.stringify(obj));
   return spawnSync(process.execPath, [script, 'cases', mode, stage, json], { encoding: 'utf8', cwd: e2e });
 };
-const PROPOSAL = { ID: 'TC-08', 元の文: '2. 司書が別のブラウザで返却を押す。', 直す案: '<決める値: 1 つのブラウザで行える手順>', 根拠: 'テストケースの手順を、この e2e の道具ではそのまま行えない(ログインの状態を分けたブラウザを 2 つ持つ機能がない)' };
+const PROPOSAL = { ID: 'TC-08', 元の文: '2. 司書が別のブラウザで返却を押す。', 直す案: '<決める値: 1 つのブラウザで行える手順>', 根拠: 'テストケースの手順を、この e2e のパッケージではそのまま行えない(ログインの状態を分けたブラウザを 2 つ持つ機能がない)' };
 const TEST = { ID: 'TC-01', パス: 'cases/結合/結合-TC-01.e2e.ts', 全文: "// 結合-TC-01: 本を返す\nimport { expect } from 'e2e';\n" };
 const PLAN = { 工程: '結合', 戻ったとき: false, テストのファイル: [TEST], 部品: [], 実行しない行: ['TC-08'], 実行しない行の提案: [PROPOSAL], 決まらない: [] };
 const ROW = { ID: 'TC-01', 落ちた実行: 'work/results/all-1', 分類: 'コードの誤り', 原因: '「返す|返却」のボタンが見つからない', '4 点の点検': '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', '判定(はいの数/人数)': 'なし', 根拠: 'cases/結合/結合-TC-01.e2e.ts:9', 直したファイル: 'cases/結合/結合-TC-01.e2e.ts', 直したか: 'はい', 変える前の確かめる文: 'なし', 変えた後の確かめる文: 'なし' };

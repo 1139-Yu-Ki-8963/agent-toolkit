@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 文を、外の道具(textlint と、形態素解析の kuromojin)にかけて、結果を返すか DB に書く。スキル自体を確かめる 3 本のうちの 2 本目。
+// 目的: 文を、外部のツール(textlint と、形態素解析の kuromojin)にかけて、結果を返すか DB に書く。スキル自体を確かめる 3 本のうちの 2 本目。
 //       1. 外部の lint: DB の行が持つ文と、スクリプト、SQL、HTML、JSON の中の読まれる文(画面の文.mjs が取り出す)を textlint にかけ、指摘を、表、主キー、列、行の番号で返す。文の中の、ファイルを指すパスの先があるかも確かめる
 //       2. 文の分析: 日本語の文を、単語と品詞に分けて、1 つの文の動作の数、動作で終わるか、「データ」などの語の前の「何の」、計算で決まる動作の語を調べる
 // 引数: なし(部品として読み込む)
@@ -22,9 +22,9 @@ const q = (db, sql, ...a) => db.prepare(sql).all(...a);
 const pkOf = (db, t) => q(db, 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk', t).map((r) => r.name);
 
 // 文を持つ行の全部。1 件が、1 つの行の 1 つの列。bodies が真のときは、md になる部品の中身と、スクリプト、SQL、HTML、JSON の中の読まれる文も入れる。共通のフォルダのファイルも見る。読まれる文の行の番号は、取り出した文の中の番号で、ファイルの行の番号ではない
-export function textRows(db, { bodies = false } = {}) {
+export function textRows(db, { bodies = false, cols = TEXT_COLS } = {}) {
   const out = [];
-  for (const [tbl, col] of TEXT_COLS) { const pk = pkOf(db, tbl);
+  for (const [tbl, col] of cols) { const pk = pkOf(db, tbl);
     for (const r of q(db, `SELECT * FROM ${/^step_(line|route|question|choice)$/.test(tbl) ? `${tbl}_all` : ['skill_bullet', 'skill_text'].includes(tbl) ? `${tbl}_v` : tbl}`)) { const v = r[col]; if (v == null || v === '') continue; out.push({ tbl, col, pk: pk.map((k) => r[k]).join('/'), skill: r.skill ?? (tbl === 'skill' ? r.name : r.owner_skill ?? ''), text: String(v) }); } }
   if (bodies) { const seen = new Set();
     for (const r of q(db, 'SELECT p.name, p.owner_skill, f.path, c.body FROM component p JOIN content_body c ON c.hash = p.hash JOIN (SELECT component, path FROM skill_file UNION SELECT component, path FROM sf_common_file) f ON f.component = p.name ORDER BY p.name, f.path')) {
@@ -40,7 +40,7 @@ export function textlintTool() {
   const config = process.env.TEXTLINT_CONFIG ?? path.join(os.homedir(), 'agent-home', 'textlint', '.textlintrc.json');
   return fs.existsSync(bin) && fs.existsSync(config) ? { bin, config } : null;
 }
-// 行の一覧を、1 つのファイルにして textlint にかける。戻り値は、指摘の一覧(道具がないときは null)。
+// 行の一覧を、1 つのファイルにして textlint にかける。戻り値は、指摘の一覧(ツールがないときは null)。
 // 1 つの指摘は、表、列、主キー、行の中の行の番号、その行の文、決まりの名前、指摘の文を持つ
 export function lintRows(rows) {
   const tool = textlintTool(); if (!tool) return null; if (!rows.length) return [];
@@ -70,11 +70,31 @@ export function pathFindings(db, rows) {
   return out;
 }
 
-// 文の検査の全部を行い、指摘の表(finding)の、作り直せる行(textlint と、切れたリンク)を入れ替える。戻り値は、textlint を使えたか
+// 書かないと決めた語(表 ng_text)がある行。見る表と列は、行を入れるときに止めるトリガー(schema.sql の ng_ で始まるトリガー)と同じにする
+// 今あるスキルの取り込みと直しは、トリガーが休む間(表 legacy_load に行がある間)に行を入れる。ここで見つけて、直しで新しく増えた分を、版を登録するときに断る
+export const WORD_COLS = [['skill', 'description'], ['skill', 'purpose'], ['skill_bullet', 'text'], ['skill_text', 'text'], ['skill_input', 'how'], ['skill_input', 'fallback'], ['skill_input', 'name'], ['skill_output', 'how'], ['skill_output', 'name'],
+  ['phase_condition', 'text'], ['step_line', 'text'], ['step_question', 'text'], ['step_choice', 'name'], ['step_choice', 'reason'], ['step_choice', 'next_action']];
+export function wordFindings(db) {
+  const hit = db.prepare('SELECT pattern, why FROM ng_text WHERE ? GLOB pattern ORDER BY pattern'); const out = [];
+  for (const r of textRows(db, { cols: WORD_COLS })) for (const { pattern, why } of hit.all(r.text)) {
+    const word = pattern.replace(/^\*|\*$/g, ''); const message = `${/[^\p{C}\s]/u.test(word) ? `「${word}」は、` : ''}書かないと決めた語(${why})`;
+    const lines = r.text.split('\n').map((text, i) => ({ line: i + 1, text })); const at = lines.filter((l) => hit.all(l.text).some((h) => h.pattern === pattern));
+    for (const l of at.length ? at : [{ line: 1, text: r.text }]) out.push({ tbl: r.tbl, col: r.col, pk: r.pk, skill: r.skill, line: l.line, text: l.text, rule: '書かない語', message }); // 行をまたいで当たる形は、文の全部を 1 か所とする
+  }
+  return out;
+}
+// 書かない語の指摘のキーの一覧。同じ文が 2 か所以上にあるときは、2 か所目から番号を付ける(前からある文を、別の step に写した分も、新しく増えたと分かる)
+export const wordKeys = (list) => { const n = new Map(); return list.map((f) => { const k = lintKey(f); n.set(k, (n.get(k) ?? 0) + 1); return n.get(k) > 1 ? `${k}(${n.get(k)} か所目)` : k; }); };
+// 指摘のキーから、直す行を表 finding で探す
+export function findingAt(db, hit) {
+  const [tbl, col, text, rest] = hit.split('\t'); const [, message, n] = /^([\s\S]*?)(?:\((\d+) か所目\))?$/.exec(rest);
+  return { tbl, col, text, message, at: db.prepare('SELECT pk, line, rule FROM finding WHERE tbl = ? AND col = ? AND text = ? AND message = ? ORDER BY pk, line LIMIT 1 OFFSET ?').get(tbl, col, text, message, (n ?? 1) - 1) };
+}
+// 文の検査の全部を行い、指摘の表(finding)の、作り直せる行(textlint と、書かない語と、切れたリンク)を入れ替える。戻り値は、textlint を使えたか
 export function storeFindings(db) {
   const rows = textRows(db, { bodies: true }); const lint = lintRows(rows);
-  db.exec("DELETE FROM finding WHERE source IN ('textlint', '切れたリンク') AND state = '前からある'");
-  putFindings(db, 'textlint', lint ?? []); putFindings(db, '切れたリンク', pathFindings(db, rows)); return lint !== null;
+  db.exec("DELETE FROM finding WHERE source IN ('textlint', '書かない語', '切れたリンク') AND state = '前からある'");
+  putFindings(db, 'textlint', lint ?? []); putFindings(db, '書かない語', wordFindings(db)); putFindings(db, '切れたリンク', pathFindings(db, rows)); return lint !== null;
 }
 export function putFindings(db, source, list) {
   const ins = db.prepare('INSERT INTO finding(source, tbl, pk, col, line, rule, message, text) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING');
@@ -90,6 +110,7 @@ export function checkChanged(db, before) {
   for (const r of changed) del.run(r.tbl, r.col, r.pk);
   for (const k of before.keys()) if (!live.has(k)) { const [tbl, col, pk] = k.split('\t'); del.run(tbl, col, pk); }
   for (const s of ['textlint', '切れたリンク']) putFindings(db, s, found.filter((f) => f.source === s));
+  db.exec("DELETE FROM finding WHERE source = '書かない語' AND state = '前からある'"); putFindings(db, '書かない語', wordFindings(db)); // 外のツールを起動しないので、全部の行を見直す
   return { fresh: found.filter((f) => !known.has(lintKey(f))), linted: lint !== null, changed: changed.length };
 }
 // 1 つの DB の文の全部の、textlint の指摘のキー。直す前の中身の指摘を集めるのに使う(textlint がないときは null)
@@ -100,7 +121,7 @@ export const commonRows = (files) => [...files].flatMap(([p, body]) => { const r
 export const snapshot = (db) => new Map(textRows(db, { bodies: true }).map((r) => [rowKey(r), r.text]));
 
 // ======== 2. 文の分析 ========
-// 分析の道具がないときは、TOKENIZER が null になる(検査は「未確認」になる)。道具の版は、ANALYZER に入る。版が変わると、答えが変わることがあるので、結果と一緒に残す。
+// 形態素解析のパッケージがないときは、TOKENIZER が null になる(検査は「未確認」になる)。ツールの版は、ANALYZER に入る。版が変わると、答えが変わることがあるので、結果と一緒に残す。
 const base = process.env.SKILL_DATA_CHECK_TOOLS ?? '/run/current-system/sw/share/skill-tools'; let T = null; let version = null;
 if (fs.existsSync(path.join(base, 'node_modules', 'kuromojin'))) { try { const req = createRequire(path.join(base, 'package.json')); T = await req('kuromojin').getTokenizer(); version = `kuromojin ${req('kuromojin/package.json').version}、kuromoji ${req('kuromoji/package.json').version}(辞書は、kuromoji のパッケージの中)`; } catch { T = null; } }
 export const TOKENIZER = T; export const ANALYZER = version;

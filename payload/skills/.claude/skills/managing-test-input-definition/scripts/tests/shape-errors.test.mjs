@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 形のファイルが閉じた形で、assets の JSON と合い、言葉の一覧の名前と同じ選択肢を持つかと、道具がないときの理由の行を確かめる
+// 目的: 形のファイルが閉じた形で、assets の JSON と合い、言葉の一覧の名前と同じ選択肢を持つかと、前提ツールがないときの理由の行を確かめる
 // 引数: なし
 // 読むもの: テスト対象のスクリプト、assets の JSON、references の形のファイル
 // 書くもの: なし
@@ -36,7 +36,7 @@ test('assets の JSON と、新しく作る定義と、すべての種類の直�
   assert.equal(shapeErrors({ ...createDefinition(voc), 'メモ': 1 }, '入力の定義')[0].kind, 'additionalProperties');
 });
 
-test('理由の行は、道具がないときの 1 行を 2 行に分ける', () => {
-  assert.equal(reasonLines(new Error('理由: 道具がない。ユーザーが次にすること: 入れる'), 'x'), '理由: 道具がない\nユーザーが次にすること: 入れる');
+test('理由の行は、前提ツールがないときの 1 行を 2 行に分ける', () => {
+  assert.equal(reasonLines(new Error('理由: 前提ツールがない。ユーザーが次にすること: 入れる'), 'x'), '理由: 前提ツールがない\nユーザーが次にすること: 入れる');
   assert.equal(reasonLines(new Error('読めない'), '確かめる'), '理由: 読めない\nユーザーが次にすること: 確かめる');
 });

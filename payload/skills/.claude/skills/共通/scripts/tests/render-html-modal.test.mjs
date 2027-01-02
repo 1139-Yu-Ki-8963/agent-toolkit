@@ -79,7 +79,7 @@ function manyStepsDoc() {
 const bare = (s) => s.replace(/[「」、\s]/g, '');
 
 for (const w of [1280, 375]) {
-  test('幅 ' + w + 'px: 帯に ID と工程と道具を置き、見出しは帯の下で横幅いっぱい、中身を下へ動かしても帯が残り、横にはみ出さず、実行前の行の実施日と実施者とブラウザが空', { skip }, async () => {
+  test('幅 ' + w + 'px: 帯に ID と工程と操作のボタンを置き、見出しは帯の下で横幅いっぱい、中身を下へ動かしても帯が残り、横にはみ出さず、実行前の行の実施日と実施者とブラウザが空', { skip }, async () => {
     const d = manyStepsDoc();
     const { url } = render(d);
     const ctx = await browser.newContext({ viewport: { width: w, height: 600 } });
@@ -186,7 +186,7 @@ test('帯の工程は札で出し、見出し「結果の記録」は、手順�
   assert.ok(/<style>[\s\S]*\.m-stage\{[^}]*border:1px solid/.test(html), '工程の札は線で囲む');
 });
 
-test('実施した環境の 1 行は、集計の箱の下に出て、E2E の道具はモーダルの詳しい記録の中だけに出る', () => {
+test('実施した環境の 1 行は、集計の箱の下に出て、E2E のパッケージはモーダルの詳しい記録の中だけに出る', () => {
   const { html } = render(longTargetDoc());
   // 実施した環境の 1 行の字を取り出す
   const line = html.match(/<p class="note" data-env-line>([^<]*)<\/p>/);
@@ -199,7 +199,7 @@ test('実施した環境の 1 行は、集計の箱の下に出て、E2E の道�
   assert.ok(tpl, 'e2e の版は、モーダルの中にある');
   // 詳しい記録の外に版が出ていないかを見るため、details とタグを消す
   const outside = tpl.replace(/<details class="more">[\s\S]*?<\/details>/, '').replace(/<[^>]+>/g, '');
-  assert.ok(!outside.includes('e2e 1.2.3'), '詳しい記録の外に、E2E の道具を出さない');
+  assert.ok(!outside.includes('e2e 1.2.3'), '詳しい記録の外に、E2E のパッケージを出さない');
   assert.ok(tpl.includes('<dt>ブラウザ</dt>') && !tpl.includes('<dt>実施した環境</dt>'));
 });
 

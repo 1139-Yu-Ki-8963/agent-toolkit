@@ -62,8 +62,8 @@ test('まとめ.sql/書き出しの消すファイル.sql: 宣言したフォル
   assert.equal(why({}, []), 'o/a.json は消さない(決まりに、消してよいフォルダの宣言がない)');
 });
 
-test('まとめ.sql/書き出しの道具の消す物.sql: このスキルの中の .tools と .npm-cache だけを許す', () => {
-  const why = (道具) => judgeValue('まとめ.sql/書き出しの道具の消す物.sql', { 道具, スキル: '/s', 区切り: '/' }).理由;
+test('まとめ.sql/ツールのフォルダを消す.sql: このスキルの中の .tools と .npm-cache だけを許す', () => {
+  const why = (消すツール) => judgeValue('まとめ.sql/ツールのフォルダを消す.sql', { 消すツール, スキル: '/s', 区切り: '/' }).理由;
   assert.equal(why([{ 道: '/s/.tools', 名: '.tools', 親: '/s' }, { 道: '/s/x/.npm-cache', 名: '.npm-cache', 親: '/s/x' }]), null);
   assert.equal(why([{ 道: '/s2/.tools', 名: '.tools', 親: '/s2' }, { 道: '/s/src', 名: 'src', 親: '/s' }]),
     '消せるのは、このスキルの中の .tools と .npm-cache だけで、/s2/.tools、/s/src は消さない');

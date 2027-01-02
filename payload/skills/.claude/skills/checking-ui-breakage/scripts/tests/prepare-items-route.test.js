@@ -76,12 +76,12 @@ try {
       assert.ok(r.status === 2 && reason.test(r.stderr) && next.test(r.stderr), r.stderr);
     }
   });
-  t('API の道で、ブラウザの道具がないときは、呼んだ先の 2 行のまま 127', () => {
+  t('API の道で、ブラウザのパッケージがないときは、呼んだ先の 2 行のまま 127', () => {
     setTarget('API');
-    fs.writeFileSync(path.join(bin, 'measure-breaks.js'), "if(process.argv[2]==='--capture'){process.stderr.write('理由: 道具がない: playwright(架空)。\\nユーザーが次にすること: step 1-2 へ進む(架空)。\\n');process.exit(127)}\n");
+    fs.writeFileSync(path.join(bin, 'measure-breaks.js'), "if(process.argv[2]==='--capture'){process.stderr.write('理由: パッケージがない: playwright(架空)。\\nユーザーが次にすること: step 1-2 へ進む(架空)。\\n');process.exit(127)}\n");
     const r = run({});
     assert.strictEqual(r.status, 127, r.stderr);
-    assert.match(r.stderr, /^理由: 道具がない: playwright\(架空\)/m);
+    assert.match(r.stderr, /^理由: パッケージがない: playwright\(架空\)/m);
     assert.match(r.stderr, /^ユーザーが次にすること: step 1-2 へ進む/m);
   });
   t('target.json がないときと、知らない点検の道と、呼び出しの誤りは 2', () => {

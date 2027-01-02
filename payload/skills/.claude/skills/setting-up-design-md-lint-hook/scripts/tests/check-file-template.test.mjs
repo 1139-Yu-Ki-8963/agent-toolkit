@@ -80,7 +80,7 @@ test('lint のパッケージがないときと、設定が読むパッケージ
   assert.equal(runCheck(d, f).status, 1);
 });
 
-test('実物の stylelint で、構文の誤りのある CSS は終了コード 2 でその行を出し、構文の誤りのない CSS は DESIGN.md にない色の行を違反として出す', { skip: REAL ? false : '道具(lint の node_modules)がない' }, (t) => {
+test('実物の stylelint で、構文の誤りのある CSS は終了コード 2 でその行を出し、構文の誤りのない CSS は DESIGN.md にない色の行を違反として出す', { skip: REAL ? false : 'パッケージ(lint の node_modules)がない' }, (t) => {
   const d = mkProject(t);
   fs.symlinkSync(REAL, path.join(d, 'node_modules'));
   const broken = path.join(d, 'broken.css');
@@ -97,7 +97,7 @@ test('実物の stylelint で、構文の誤りのある CSS は終了コード 
   assert.ok(!r2.stderr.includes('構文の誤り'));
 });
 
-test('verify-hook は、構文の誤りのある CSS のファイルと行を数え、構文の誤りがなければ数えない', { skip: REAL ? false : '道具(lint の node_modules)がない' }, (t) => {
+test('verify-hook は、構文の誤りのある CSS のファイルと行を数え、構文の誤りがなければ数えない', { skip: REAL ? false : 'パッケージ(lint の node_modules)がない' }, (t) => {
   const d = mkProject(t);
   fs.symlinkSync(REAL, path.join(d, 'node_modules'));
   fs.writeFileSync(path.join(d, 't.json'), JSON.stringify(tokens));

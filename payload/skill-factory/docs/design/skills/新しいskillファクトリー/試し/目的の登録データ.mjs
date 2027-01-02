@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// 目的: 目的、目的の絵、紹介動画の用紙 1 枚から、目的を登録する。絵は必須、動画は任意。断るのは DB の制約とトリガー(設計担当の schema.sql)
-// 引数: "<設計のフォルダ>" "<DB>" "<用紙のファイル>" "<公開する物の置き場>"(用紙がなければ、空の用紙を作る)
-// 読むもの: 設計のフォルダの SQL、用紙、置き場の動画と表紙のファイル。 書くもの: 用紙、DB。 終了コード: 0 は用紙を作ったか登録した。1 は断った。2 は引数の誤り
+// 目的: 目的、目的の絵、紹介動画の登録データ 1 枚から、目的を登録する。絵は必須、動画は任意。断るのは DB の制約とトリガー(設計担当の schema.sql)
+// 引数: "<設計のフォルダ>" "<DB>" "<登録データのファイル>" "<公開する物の置き場>"(登録データがなければ、空の登録データを作る)
+// 読むもの: 設計のフォルダの SQL、登録データ、置き場の動画と表紙のファイル。 書くもの: 登録データ、DB。 終了コード: 0 は登録データを作ったか登録した。1 は断った。2 は引数の誤り
 import fs from 'node:fs'; import path from 'node:path';
-import { blankForm, explain, insertRow, openDesign, q, readForm, rowsOf } from './行の用紙.mjs';
+import { blankForm, explain, insertRow, openDesign, q, readForm, rowsOf } from './行の登録データ.mjs';
 
 const PARTS = [['goal', '目的', ['seq']], ['goal_scene_item', '絵の部品', ['goal', 'seq']], ['sf_goal_video', '紹介動画', ['goal']]];
 const [design, dbFile, formFile, store] = process.argv.slice(2);
-if (!store) { console.error('引数が足りない。node 目的の用紙.mjs "<設計のフォルダ>" "<DB>" "<用紙のファイル>" "<公開する物の置き場>"'); process.exit(2); }
+if (!store) { console.error('引数が足りない。node 目的の登録データ.mjs "<設計のフォルダ>" "<DB>" "<登録データのファイル>" "<公開する物の置き場>"'); process.exit(2); }
 const db = openDesign(design, dbFile);
 if (!fs.existsSync(formFile)) {
   const names = (t, c = 'name') => q(db, `SELECT ${c} v FROM ${t}`).map((r) => r.v).join(' / ') || '(まだ行がない)';
   const notes = `// 絵の部品は 1 つ以上書く。props は部品の種類と座標の JSON。紹介動画は任意で、ないときは "" のままにする\n// target: ${names('goal_target')} 。stage: ${names('goal_stage')} 。dir: ${names('publish_folder', 'dir')}\n`;
-  fs.writeFileSync(formFile, notes + blankForm(db, PARTS, [])); console.log(`空の用紙を作った: ${formFile}`); process.exit(0);
+  fs.writeFileSync(formFile, notes + blankForm(db, PARTS, [])); console.log(`空の登録データを作った: ${formFile}`); process.exit(0);
 }
-let form; try { form = readForm(formFile); } catch (e) { console.log(`用紙を JSON として読めない: ${e.message}`); process.exit(1); }
+let form; try { form = readForm(formFile); } catch (e) { console.log(`登録データを JSON として読めない: ${e.message}`); process.exit(1); }
 const errors = [];
 const at = (where, table, row, fn) => { try { fn(); } catch (e) { errors.push(`${where}: ${explain(db, table, row, e)}`); } };
 db.exec('BEGIN');

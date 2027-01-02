@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const E2E_SKIP = (() => {
   const nm = process.env.RSC_TEST_E2E_NODE_MODULES;
-  return nm && fs.existsSync(path.join(nm, 'e2e', 'package.json')) ? false : '環境変数 RSC_TEST_E2E_NODE_MODULES に e2e の道具がない';
+  return nm && fs.existsSync(path.join(nm, 'e2e', 'package.json')) ? false : '環境変数 RSC_TEST_E2E_NODE_MODULES に e2e のパッケージがない';
 })();
 
 // ID とパスワードは、テストのたびに作る。出力に混じらないことを確かめられるように、利用者の名前と別の文字列にする。

@@ -1,13 +1,13 @@
 // 目的: 高い計算(スキルを読む、事実を集める、ない状態で動かす、部品の中身を調べる)の結果を、控えのフォルダに残し、入る物が 1 つも変わっていないときだけ、使い回す。1 本だけを直して登録するときに、変わっていない 32 本の計算をやり直さないための部品。
 // 引数: なし(部品)。keep.dir が控えのフォルダ(null のときは、控えを読まず、書かない)。keep.use が真のときだけ、控えを読む(全部の入れ直しは、前の回の控えを読まない。同じ回の中で書いた控え(keep.fresh)だけを読む。関所、版を入れる直前、取り込みのあとの 3 か所が、同じ中身を調べるため)
-// 読むもの: 控えのフォルダ、道具と決まりのファイル(試し/、確かめ/、設計のフォルダの .sql)。書くもの: 控えのフォルダ
-// 使い回してよいかは、名前でなく、中身で決める: (1) 道具と決まりのファイルの全部、node の版、PATH から見つかる道具(node、git など)の場所、道具の場所の環境変数、呼ぶ側が渡した入力の値が、同じ。(2) 計算の中で DB に聞いた文の全部を、今の DB に聞き直して、答えが、1 つ残らず同じ。どちらかが違えば、書いた行を取り消して、計算し直す
+// 読むもの: 控えのフォルダ、スクリプトと決まりのファイル(試し/、確かめ/、設計のフォルダの .sql)。書くもの: 控えのフォルダ
+// 使い回してよいかは、名前でなく、中身で決める: (1) スクリプトと決まりのファイルの全部、node の版、PATH から見つかるツール(node、git など)の場所、ツールの場所の環境変数、呼ぶ側が渡した入力の値が、同じ。(2) 計算の中で DB に聞いた文の全部を、今の DB に聞き直して、答えが、1 つ残らず同じ。どちらかが違えば、書いた行を取り消して、計算し直す
 // 控えを使った記録の日時(表 scan_run の ran_at)は、本当に動かした日時のまま
 import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import v8 from 'node:v8'; import { fileURLToPath } from 'node:url';
 export const keep = { dir: null, use: false, used: {}, made: {}, fresh: new Set() };
 const digest = (x) => crypto.createHash('sha256').update(x).digest('hex'); const hashOf = (v) => digest(v8.serialize(v));
 const HERE = fileURLToPath(new URL('../', import.meta.url)); let code = null;
-// 道具と決まりの全部の値。スクリプト、SQL、一覧(.tsv、.json)のどれが変わっても、控えは全部、使わない
+// スクリプトと決まりの全部の値。スクリプト、SQL、一覧(.tsv、.json)のどれが変わっても、控えは全部、使わない
 const codeOf = () => (code ??= digest(JSON.stringify([process.version, os.userInfo().username, process.cwd(), ...['sh', 'env', 'uname', 'node', 'npm', 'npx', 'git'].map((n) => (process.env.PATH ?? '').split(path.delimiter).map((d) => path.join(d, n)).find((f) => fs.existsSync(f)) ?? ''), ...['TEXTLINT_BIN', 'TEXTLINT_CONFIG', 'SKILL_OUTPUT_CSS', 'SKILL_EXTENSION', 'SKILL_DATA_CHECK_TOOLS', 'SENTENCE_FORMS', 'QUALITY_CHECK_PART', 'TEST_TOOLS_LIST'].map((k) => { const v = process.env[k] ?? ''; return [k, v, v && !v.includes(':') && fs.existsSync(v) && fs.statSync(v).isFile() ? digest(fs.readFileSync(v)) : '']; }),
   ...['', '試し', '確かめ'].flatMap((d) => fs.readdirSync(path.join(HERE, d)).filter((f) => /\.(mjs|sql|tsv|json)$/.test(f)).sort().map((f) => [d, f, digest(fs.readFileSync(path.join(HERE, d, f)))]))])));
 const fileOf = (kind, name) => path.join(keep.dir, kind, `${name}.控え`);

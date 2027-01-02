@@ -31,7 +31,7 @@
 - 同じ名前のスキルをもう一度登録すると、DB のファイルを作り直して入れ替えます。ユーザーは、その DB を使うほかのアプリを、先に閉じてください。
 - 配ったスキルを直したときは、DB の決まりに合うかの確かめだけを行い、DB には残しません。
 
-`install-tools.mjs` は、DB の道具が使う決まった版の node と部品を、`~/.cache/skill-factory-tools/` に入れます。Windows では、node 22.23.2 を自分で入れてください。Windows での動作は確かめていません。
+`install-tools.mjs` は、スキル管理 DB に登録するコマンドが使う決まった版の node と部品を、`~/.cache/skill-factory-tools/` に入れます。Windows では、node 22.23.2 を自分で入れてください。Windows での動作は確かめていません。
 
 ## Claude Code に直接「スキルを作って」と頼むときとの違い
 

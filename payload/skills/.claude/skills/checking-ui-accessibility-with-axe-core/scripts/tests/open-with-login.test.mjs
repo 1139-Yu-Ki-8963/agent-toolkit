@@ -97,7 +97,7 @@ test('結果の行に、ログインした利用者と、パスワードの欄�
 
 // ブラウザを起動できないときは、理由を付けて飛ばす
 const probe = spawnSync(process.execPath, ['-e', `const {chromium}=require(${JSON.stringify(path.join(tools, 'node_modules', 'playwright'))});chromium.launch().then(b=>b.close()).then(()=>process.exit(0),()=>process.exit(1))`], { encoding: 'utf8', timeout: 60000 });
-const SKIP = probe.status === 0 ? false : 'ブラウザを起動できない(道具(.tools/)がないか、サンドボックスがブラウザを止めている)';
+const SKIP = probe.status === 0 ? false : 'ブラウザを起動できない(パッケージ(.tools/)がないか、サンドボックスがブラウザを止めている)';
 
 async function withApp(run) {
   const page = (body) => `<!doctype html><html lang="ja"><head><title>見本</title></head><body>${body}</body></html>`;

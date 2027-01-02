@@ -92,7 +92,7 @@ export async function trace(dir, tools, near = path.dirname(dir), common = null)
     const shared = path.join(work, 'skills', '共通'); if (common) for (const [p, body] of pack(common)) { fs.mkdirSync(path.dirname(path.join(shared, p)), { recursive: true }); fs.writeFileSync(path.join(shared, p), body, { mode: /\.(mjs|cjs|js|sh)$/.test(p) ? 0o755 : 0o644 }); } else if (fs.existsSync(path.join(near, '共通'))) fs.cpSync(path.join(near, '共通'), shared, { recursive: true, dereference: true });
     if (!fs.existsSync(path.join(root, '.tools', 'node_modules')) && tools) { fs.mkdirSync(path.join(root, '.tools'), { recursive: true }); fs.symlinkSync(path.join(tools, 'node_modules'), path.join(root, '.tools', 'node_modules')); }
     const tmp = path.join(work, 'tmp'); fs.mkdirSync(tmp); const logs = (n) => { const d = path.join(work, n); fs.mkdirSync(d); return d; };
-    // ブラウザなどの道具の置き場は、PC ごとに違うので、今の品質の検査と同じ一覧から読む(環境変数 TEST_TOOLS_LIST)。環境変数に値があるときは、その値を使う
+    // ブラウザなどのツールの置き場は、PC ごとに違うので、今の品質の検査と同じ一覧から読む(環境変数 TEST_TOOLS_LIST)。環境変数に値があるときは、その値を使う
     const LIST = process.env.TEST_TOOLS_LIST; const places = Object.fromEntries(Object.entries(LIST && fs.existsSync(LIST) ? JSON.parse(fs.readFileSync(LIST, 'utf8')) : {}).map(([k, p]) => [k, p.replace(/^~(?=\/)/, os.homedir())]).filter(([k, p]) => !process.env[k] && fs.existsSync(p)));
     const env = (o, extra = {}) => ({ ...process.env, ...places, TMPDIR: tmp, TRACE_OUT: o, TRACE_ROOT: root, NODE_OPTIONS: `--no-warnings --import=${SELF}`, SKILL_DATA_CHECK_TOOLS: tools ?? '', ...extra });
     const td = path.join(root, 'scripts', 'tests'); const tests = fs.existsSync(td) ? fs.readdirSync(td).filter((f) => /(\.test\.(mjs|cjs|js)|^test-.*\.(mjs|cjs|js))$/.test(f)).sort() : [];

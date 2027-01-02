@@ -74,7 +74,7 @@ async function run(work, from, skill, fix) {
   // ないファイルを指す文は、直すコマンドと同じ検査で断る。読み込みだけの道は、この検査を通らない
   const { pathFindings, textRows } = await import(designUrl('試し/文を調べる.mjs'));
   // 直す前の中身は、今の中身に禁止語の指摘があるときだけ読む
-  const kept = (s) => (s === skill && process.env.SKILL_BEFORE ? keptHits(path.resolve(process.env.SKILL_BEFORE)) : []);
+  const kept = (s) => (s === skill && process.env.SKILL_BEFORE ? keptHits(path.resolve(process.env.SKILL_BEFORE)) : null);
   const beforeStamp = (db, list) => {
     const rows = textRows(db).filter((r) => r.skill === skill); const have = new Set([...one.files.keys(), ...readCommon(root).keys()]);
     // 直すコマンドの検査は、前に「/」が付く「<SKILL.md があるフォルダ>/scripts/…」を見ないので、その形を、ここで見る

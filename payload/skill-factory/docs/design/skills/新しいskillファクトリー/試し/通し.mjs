@@ -32,7 +32,7 @@ export function runE2e(db, skill, hash) {
         body = JSON.stringify(source.map((x) => ({ ...one, ...Object.fromEntries([...found].map((c) => [c, texts(x).some((v) => isWholeQuote(one[c], v)) ? one[c] : line(String(x?.[c] ?? texts(x).at(-1) ?? one[c]))])), [r.key_col]: String(x?.[r.key_col] ?? '') }))); }
       const to = path.resolve(work, fill(r.path)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, body); samples.delete(r.path);
     };
-    const env = { PATH: path.dirname(process.execPath), HOME: root, TMPDIR: tmp }; // 使う人の環境で動くかを見るので、道具の場所(SKILL_DATA_CHECK_TOOLS)は渡さない
+    const env = { PATH: path.dirname(process.execPath), HOME: root, TMPDIR: tmp }; // 使う人の環境で動くかを見るので、ツールの場所(SKILL_DATA_CHECK_TOOLS)は渡さない
     // 同梱のテストは、書き出したスキルの形(scripts/tests/)のまま、1 本ずつ動かす
     const tests = path.join(dir, 'scripts', 'tests'); const testTmp = path.join(root, 'tmp-test'); fs.mkdirSync(testTmp); // テストが残すファイルが、手順の値のファイルに見えないように分ける
     for (const name of fs.existsSync(tests) ? fs.readdirSync(tests).filter((n) => n.endsWith('.test.mjs')).sort() : []) {
@@ -42,7 +42,7 @@ export function runE2e(db, skill, hash) {
     }
         for (const line of fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8').split('\n')) {
       for (const r of [...samples.values()]) if (line.includes(`\`${r.path}\` に書く`)) write(r);
-      if (/確かめる\.mjs" 道具 .*--(prepare|installed)/.test(line)) continue; // 道具がそろっているときは、入れる step へ進まない
+      if (/確かめる\.mjs" 前提ツール .*--(prepare|installed)/.test(line)) continue; // ツールがそろっているときは、入れる step へ進まない
       // 完了の報告の step は、リファレンスの章のコマンドを動かす。「埋:」の引数は、最終出力の表の見分け方が持つ山かっこの名前ごとに書く
       const by = line.includes('「5. 最終出力の確認とユーザーへの完了の報告」の章を行う') ? fs.readFileSync(path.join(dir, 'references', '全スキル共通の決まり.md'), 'utf8').split('\n').find((l) => l.includes('最終出力.sql"')) : line;
       const names = [...new Set(q(db, 'SELECT how FROM skill_output WHERE skill = ?', skill).flatMap((o) => [...String(o.how).matchAll(/<([^<>]+)>/g)].map((m) => m[1])))];

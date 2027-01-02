@@ -1,5 +1,5 @@
-// 目的: 表の列から空の用紙を作り、埋めた行を 1 回のまとまりで DB に入れて、DB が断った理由を日本語で返す部品。合否は DB の制約とビューが決める
-// 読むもの: <設計のフォルダ>/schema.sql と テスト計画書.sql(読むだけ)、用紙、DB。 書くもの: 用紙(ないとき)、DB(断られないときだけ)
+// 目的: 表の列から空の登録データを作り、埋めた行を 1 回のまとまりで DB に入れて、DB が断った理由を日本語で返す部品。合否は DB の制約とビューが決める
+// 読むもの: <設計のフォルダ>/schema.sql と テスト計画書.sql(読むだけ)、登録データ、DB。 書くもの: 登録データ(ないとき)、DB(断られないときだけ)
 import { toColumns } from './列の値.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import { DatabaseSync } from 'node:sqlite';
 

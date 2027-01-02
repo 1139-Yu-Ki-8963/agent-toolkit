@@ -40,7 +40,7 @@ function stage(dir, index) {
   }
   const staged = path.join(root, name);
   fs.cpSync(dir, staged, { recursive: true, verbatimSymlinks: true, filter: (s) => !['node_modules', '.tools'].includes(path.basename(s)) });
-  // 道具のフォルダは本物のフォルダにして中身だけをリンクにする。丸ごとリンクにすると、実体がスキルの外になり、消せない場所と判定される
+  // ツールのフォルダは本物のフォルダにして中身だけをリンクにする。丸ごとリンクにすると、実体がスキルの外になり、消せない場所と判定される
   const tools = path.join(dir, '.tools');
   if (fs.existsSync(tools)) {
     fs.mkdirSync(path.join(staged, '.tools'));

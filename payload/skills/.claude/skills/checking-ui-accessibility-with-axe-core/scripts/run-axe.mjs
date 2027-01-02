@@ -297,7 +297,7 @@ async function main() {
       if (again.理由) throw new TempError(again.理由, again.次, again.終了);
       throw e;
     }
-    // ENOENT は、ツールのフォルダの中のファイルがないときだけ、道具がないとする
+    // ENOENT は、ツールのフォルダの中のファイルがないときだけ、前提ツールがないとする
     const lost = e?.code === 'MODULE_NOT_FOUND' || (e?.code === 'ENOENT' && String(e.path ?? '').startsWith(path.join(inputs.ツールのフォルダ, 'node_modules')));
     throw new TempError(`画面の検査を動かせない(${firstLine(e)})`, NEXT, lost ? LOST : 7);
   }

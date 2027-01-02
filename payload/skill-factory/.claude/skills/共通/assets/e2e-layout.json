@@ -35,8 +35,8 @@
   "gitExclude": ["e2e/secrets/", "e2e/work/", "e2e/node_modules", "e2e/.npm-cache/", "e2e/.config/"],
   "kitMarks": ["e2e.config.ts", "info/準備情報.json"],
   "places": [
-    { "path": "package.json", "what": "e2e の道具の版を決めるファイル(npm が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "checking-ui-breakage", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
-    { "path": "package-lock.json", "what": "e2e の道具の版の固定(npm が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "checking-ui-breakage", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "package.json", "what": "e2e のパッケージの版を決めるファイル(npm が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "checking-ui-breakage", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "package-lock.json", "what": "e2e のパッケージの版の固定(npm が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "checking-ui-breakage", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
     { "path": ".npmrc", "what": "npm の設定(npm が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "checking-ui-breakage", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
     { "path": "e2e.config.ts", "what": "e2e の設定(e2e が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "checking-ui-breakage", "automating-e2e-test-execution", "checking-ui-accessibility-with-axe-core", "checking-ui-against-design-md", "fixing-ui-against-design-md", "reporting-measured-screen-appearance", "reconciling-ui-screenshots", "recording-screen-changes"], "rewrite": [], "delete": [] },
     { "path": "info/", "what": "準備の情報のフォルダ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "checking-ui-breakage", "automating-e2e-test-execution", "checking-ui-accessibility-with-axe-core", "checking-ui-against-design-md", "fixing-ui-against-design-md", "reporting-measured-screen-appearance", "reconciling-ui-screenshots", "recording-screen-changes"], "rewrite": [], "delete": [] },
@@ -92,9 +92,9 @@
     { "path": "work/.e2e-db/**", "what": "テスト用の DB のファイルと設定の写し", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness", "setting-up-e2e-test-data"], "read": [], "rewrite": [], "delete": ["setting-up-e2e-test-harness", "setting-up-e2e-test-data"] },
     { "path": "work/実行の方法の確認/**", "what": "実行の方法を確かめる一時のフォルダ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": [], "rewrite": [], "delete": ["setting-up-e2e-test-harness"] },
     { "path": "work/worst-case/**", "what": "UI を壊すスキルの点検のテスト(実行中だけ)", "owner": "スキルが作り直してよい", "create": ["checking-ui-breakage"], "read": [], "rewrite": [], "delete": ["checking-ui-breakage"] },
-    { "path": "node_modules/**", "what": "道具", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "checking-ui-breakage", "automating-e2e-test-execution", "checking-ui-accessibility-with-axe-core", "checking-ui-against-design-md", "fixing-ui-against-design-md", "reporting-measured-screen-appearance", "reconciling-ui-screenshots"], "rewrite": [], "delete": [] },
-    { "path": ".npm-cache/**", "what": "道具の取得の写し", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": [], "rewrite": [], "delete": [] },
-    { "path": ".config/**", "what": "道具の設定(e2e の利用データの送信の設定)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["automating-e2e-test-execution"], "rewrite": [], "delete": [] }
+    { "path": "node_modules/**", "what": "ライブラリ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "checking-ui-breakage", "automating-e2e-test-execution", "checking-ui-accessibility-with-axe-core", "checking-ui-against-design-md", "fixing-ui-against-design-md", "reporting-measured-screen-appearance", "reconciling-ui-screenshots"], "rewrite": [], "delete": [] },
+    { "path": ".npm-cache/**", "what": "npm のキャッシュ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": [], "rewrite": [], "delete": [] },
+    { "path": ".config/**", "what": "e2e のパッケージの設定(利用データの送信の設定)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["automating-e2e-test-execution"], "rewrite": [], "delete": [] }
   ],
   "projectParts": [
     { "path": "lib/auth.setup.e2e.ts", "form": "役割ごとの setup。ログインの状態を work/ に残す", "functions": [], "check": "役割ごとにログインできる", "firstSkill": "setting-up-e2e-test-harness" },
@@ -124,7 +124,7 @@
   ],
   "layers": [
     { "name": "汎用", "decidedBy": "スキルのスクリプトが決め、改造しない", "items": [
-      { "what": "e2e の道具と e2e/ の決まり" },
+      { "what": "e2e のパッケージと e2e/ の決まり" },
       { "what": "4 つの DB の汎用の操作" },
       { "what": "件数を数えて戻ったかを確かめること" },
       { "what": "崩れを起こす値と測り方と写真とレポート" },

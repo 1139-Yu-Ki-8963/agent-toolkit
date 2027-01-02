@@ -434,7 +434,7 @@ function namedRow(finals, base) {
 }
 
 // 必ず出すチャットの成果物の行のうち、見本がないものの名前を返す。最終出力の表がないスキルでは null を返す。
-// 見本は、samples/ のファイルと、guide.html に埋め込んだ見本の名前で探す。見本を作るコマンドは流さないので、道具のない公開先でも同じ結果になる。
+// 見本は、samples/ のファイルと、guide.html に埋め込んだ見本の名前で探す。見本を作るコマンドは流さないので、前提ツールのない公開先でも同じ結果になる。
 // ただ 1 つのチャットの行に当てる決め方は使わない。samples/ の .txt には、JSON やフォルダの図もあり、チャットの見本がないことを見落とすため。
 export function chatRowsWithoutSample(dirArg) {
   const dir = path.resolve(dirArg);
@@ -481,7 +481,7 @@ function needChapter(body) {
     // 依頼の文に書く値と、スキルが自分で調べる値は、使う前に用意するものではないので出さない。
     if (kind === '既存のファイル') rows.push([esc(plain(r['項目'])), HOW[kind]]);
   }
-  if (own) rows.push([`スキルごとの道具 ${own} 個`, '初回にスキルが聞いてから入れる']);
+  if (own) rows.push([`スキルごとのツール ${own} 個`, '初回にスキルが聞いてから入れる']);
   return rows.length ? `<table class="so-table tbl"><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : NONE;
 }
 

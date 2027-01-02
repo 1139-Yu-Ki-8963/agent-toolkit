@@ -590,7 +590,7 @@ CREATE TABLE 語(o INTEGER, 語 TEXT);
 INSERT INTO 語 SELECT key, value FROM json_each('["もう一度流す","回目","前の回","スキルを流し直す","チャットで伝える"]');
 CREATE TABLE 判(i INTEGER, v TEXT);
 INSERT INTO 判 SELECT i, json_object('bad', json((SELECT json_group_array(k ORDER BY n) FROM 外れ WHERE 外れ.i = 事.i AND n <= 5)), 'more', max(0, (SELECT count(*) FROM 外れ WHERE 外れ.i = 事.i) - 5)) FROM 事 WHERE 種 = 'はみ出し';
--- モーダルの頭: 対象の行は枠の内の幅いっぱい、結果、日付、人、環境は 1 行([高さ, 行の高さ])、道具のボタンは 3 個か 4 個、見える文にバッククォートがない、ID、確かめること、対象、結果の札、実施日、実施者、実施した環境が文書の中でこの順(欄「順」は各要素の番号)(外れかは 決まり/まとめ.sql/仕様書の確かめ.sql が決める)
+-- モーダルの頭: 対象の行は枠の内の幅いっぱい、結果、日付、人、環境は 1 行([高さ, 行の高さ])、操作のボタンは 3 個か 4 個、見える文にバッククォートがない、ID、確かめること、対象、結果の札、実施日、実施者、実施した環境が文書の中でこの順(欄「順」は各要素の番号)(外れかは 決まり/まとめ.sql/仕様書の確かめ.sql が決める)
 INSERT INTO 判 SELECT i, json_object('objectFull', json(iif(j ->> '$."行の幅"' >= (j ->> '$."内の幅"') - 1, 'true', 'false')),
     'oneLine', json((SELECT json_group_array(json(iif(e.value ->> 0 <= (e.value ->> 1) * 1.5, 'true', 'false')) ORDER BY e.key) FROM json_each(j, '$."高さ"') e)),
     'tools', json(iif(j ->> '$."ボタン"' IN (3, 4), 'true', 'false')), 'backtick', json(iif(instr(j ->> '$."文"', '`') > 0, 'true', 'false')),
@@ -774,7 +774,7 @@ INSERT INTO 測りの外れ
   UNION ALL SELECT n, 7, 'モーダル: ' || 幅 || 'の ' || id || ' で、2 段目の対象が、モーダルの横幅いっぱいの幅を持たない' FROM 測り開 WHERE NOT ifnull(j ->> '$.h.objectFull', 0)
   UNION ALL SELECT n, 8, 'モーダル: ' || 幅 || 'の ' || id || ' で、3 段目の結果、実施日、実施者、ブラウザのどれかが 1 行で出ない' FROM 測り開 WHERE EXISTS (SELECT 1 FROM json_each(j, '$.h.oneLine') WHERE NOT value)
   UNION ALL SELECT n, 9, 'モーダル: ' || id || ' の確かめることが見出しでない' FROM 測り開 WHERE j ->> '$.h.titleTag' IS NOT 'H2'
-  UNION ALL SELECT n, 10, 'モーダル: ' || id || ' の頭の右に、前へ、次へ、閉じるの道具がない' FROM 測り開 WHERE NOT ifnull(j ->> '$.h.tools', 0)
+  UNION ALL SELECT n, 10, 'モーダル: ' || id || ' の頭の右に、前へ、次へ、閉じるのボタンがない' FROM 測り開 WHERE NOT ifnull(j ->> '$.h.tools', 0)
   UNION ALL SELECT n, 11, 'バッククォート: ' || id || ' のモーダルの見える文に、バッククォートの字が出る' FROM 測り開 WHERE j ->> '$.h.backtick'
   UNION ALL SELECT n, 12, 'モーダル: 保留の ' || id || ' に、保留の箱がない' FROM 測り開 WHERE j ->> '$."結果"' = '保留' AND NOT j ->> '$.holdBox'
   UNION ALL SELECT n, 13, '件数: ' || id || ' の手順の表が ' || (j ->> '$.stepRows') || ' 行で、JSON の ' || (j ->> '$."手順数"') || ' 行でない' FROM 測り開 WHERE j ->> '$.stepRows' IS NOT j ->> '$."手順数"';
@@ -1309,7 +1309,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT '', 道 || ' がない。', 次, 2 FROM 材 WHERE コード = 'ENOENT'
   UNION ALL SELECT '', 道 || ' を読めない(' || コード || ')。', 道 || ' の権限と、ファイルであることを確かめてから、もう一度返事をする。', 2 FROM 材 WHERE コード <> 'ENOENT'
   UNION ALL SELECT '', 道 || ' を JSON として読めない(' || substr(誤り, 1, iif(instr(誤り, char(10)) = 0, length(誤り), instr(誤り, char(10)) - 1)) || ')。', 次, 2 FROM 材 WHERE 誤り IS NOT NULL
-  UNION ALL SELECT '', 道 || ' の形の確かめを実行できない。', '中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する。', 2 FROM 材 WHERE 結果 = 2
+  UNION ALL SELECT '', 道 || ' の形の確かめを実行できない。', '中止せずに、AI が、step 1-2 の前提ツールの確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する。', 2 FROM 材 WHERE 結果 = 2
   UNION ALL SELECT '', 道 || ' の中身が、形のファイル ' || 形 || '.schema.json に合わない('
       || iif(EXISTS (SELECT 1 FROM 行), (SELECT count(*) FROM 行), json_array_length(全行)) || ' 件。'
       || iif(EXISTS (SELECT 1 FROM 行), (SELECT 文 FROM 行 ORDER BY k LIMIT 1), 全行 ->> 0) || ')。', 次, 2 FROM 材 WHERE 結果 NOT IN (0, 2)
@@ -1319,7 +1319,7 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '行', CASE WHEN 結果 = 2 OR (
   UNION ALL SELECT '利用者', '[]' FROM ファイル WHERE 名前 = '材料' AND json_type(中身, '$."利用者の誤り"') IS NOT NULL;
 -- ■ 前の形の一式の呼び出し.sql
 -- 目的: 前の形の一式の見分け(e2e-setup-common.mjs の findLegacyKit)の呼び出しが誤っているかと、前の形の一式があるかを決める
--- 入力: 引数=<渡された引数の並びの JSON>。値の フォルダでない(1 は、e2e のフォルダのパスがあるのにフォルダでない)。有(中身 = e2e のフォルダの { 設定, 今の準備情報, 前の準備情報, 前の道具 } の有無)
+-- 入力: 引数=<渡された引数の並びの JSON>。値の フォルダでない(1 は、e2e のフォルダのパスがあるのにフォルダでない)。有(中身 = e2e のフォルダの { 設定, 今の準備情報, 前の準備情報, 前の実行スクリプト } の有無)
 -- 終了コード: 2。誤りが 2 つ当たるときは、引数の数の 1 つだけを出す
 CREATE TABLE 要る入力 AS SELECT '引数' AS 名前 UNION ALL SELECT 'フォルダでない' UNION ALL SELECT '有';
 CREATE TABLE 入 AS SELECT 中身 ->> '$[0]' AS 道, json_array_length(中身) - 1 AS 残りの数, 中身 ->> '$[1]' AS 次, 中身 ->> '$[2]' AS 工程 FROM ファイル WHERE 名前 = '引数';
@@ -1332,7 +1332,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
     ORDER BY 順 LIMIT 1);
 -- 前の形の一式: e2e.config.ts があり、info/ の下の準備情報がなく、直下の準備情報か tools/run-e2e.mjs があるときに「ある」
 CREATE VIEW 出す物(名前, 中身) AS
-  SELECT '前の形', json_quote(CASE WHEN 中身 ->> '$."設定"' AND NOT 中身 ->> '$."今の準備情報"' AND (中身 ->> '$."前の準備情報"' OR 中身 ->> '$."前の道具"') THEN 'ある' ELSE 'ない' END) FROM ファイル WHERE 名前 = '有';
+  SELECT '前の形', json_quote(CASE WHEN 中身 ->> '$."設定"' AND NOT 中身 ->> '$."今の準備情報"' AND (中身 ->> '$."前の準備情報"' OR 中身 ->> '$."前の実行スクリプト"') THEN 'ある' ELSE 'ない' END) FROM ファイル WHERE 名前 = '有';
 -- ■ 単位の外れ.sql
 -- 目的: classify-values.mjs の値が、px、em、rem のほかの長さの単位を持つ数(0 を除く)を含むかを決める
 -- 引数: 値:=<{"数":[[数の字, 単位の字]]} の JSON>。値から色の関数と # の色を除いた残りの、単位を持つ数
@@ -1356,7 +1356,7 @@ CREATE TABLE 読 AS SELECT *, CASE WHEN j IS NOT NULL THEN 形の外れ(形, 道
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 道,
     名 || CASE WHEN j IS NULL THEN ' を読めない(' || coalesce(nullif(分ける(JSONの誤り(道), char(10)) ->> 0, ''), 生の読めない文(道) ->> '$."文"', '') || ')。'
       WHEN 外れ ->> 'code' = 1 THEN ' が形のファイル' || 形の名 || 'に合わない(' || 行 || ')。' ELSE ' を形のファイル' || 形の名 || 'で確かめられない(' || 行 || ')。' END,
-    CASE WHEN 外れ ->> 'code' > 1 THEN '中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度依頼する。' ELSE coalesce((SELECT 値 FROM 値 WHERE 名前 = '次'), 'もう一度依頼する。一時フォルダのファイルは、スキルが作り直す。') END, 2
+    CASE WHEN 外れ ->> 'code' > 1 THEN '中止せずに、AI が、step 1-2 の前提ツールの確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度依頼する。' ELSE coalesce((SELECT 値 FROM 値 WHERE 名前 = '次'), 'もう一度依頼する。一時フォルダのファイルは、スキルが作り直す。') END, 2
   FROM (SELECT *, (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(外れ, '$.lines') WHERE key < 3) AS 行 FROM 読) WHERE j IS NULL OR 外れ ->> 'code' <> 0;
 CREATE VIEW 出す物(名前, 中身) AS SELECT '中身', j FROM 読;
 -- ■ 受け渡しの止め.sql
@@ -1372,7 +1372,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT 道, 道 || ' がない。', 次, 終了 FROM 元 WHERE 読めない = 'ENOENT'
   UNION ALL SELECT 道, 道 || ' を読めない(' || 読めない || ')。', 道 || ' の権限と、ファイルであることを確かめてから、もう一度返事をする。', 終了 FROM 元 WHERE 読めない <> 'ENOENT'
   UNION ALL SELECT 道, 道 || ' を JSON として読めない(' || JSONの誤り || ')。', 次, 終了 FROM 元 WHERE JSONの誤り IS NOT NULL
-  UNION ALL SELECT 道, 道 || ' の形の確かめを実行できない。', '中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する。', 2 FROM 元 WHERE 形の終了 = 2
+  UNION ALL SELECT 道, 道 || ' の形の確かめを実行できない。', '中止せずに、AI が、step 1-2 の前提ツールの確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する。', 2 FROM 元 WHERE 形の終了 = 2
   UNION ALL SELECT 道, 道 || ' の中身が、形のファイル ' || 形 || '.schema.json に合わない(' || (SELECT count(*) FROM 外れ) || ' 件。' || (SELECT 行 FROM 外れ ORDER BY 順 LIMIT 1) || ')。', 次, 終了 FROM 元 WHERE 形の終了 = 1 AND 止めない IS NULL AND EXISTS (SELECT 1 FROM 外れ);
 CREATE VIEW 出す物(名前, 中身) AS SELECT '行', (SELECT json_group_array(行) FROM (SELECT 行 FROM 外れ ORDER BY 順));
 -- ■ 台帳を開く確かめ.sql
@@ -1988,7 +1988,7 @@ CREATE VIEW 子の終了 AS SELECT *, CASE
   WHEN s IS NOT 0 THEN 2
   WHEN 段 = '確かめ' THEN iif(試した後, 5, 0) END AS 終了,
   coalesce(substr(行, 2, length(行) - 2), iif(redraft, '', '出力なし')) AS 一,
-  '中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度依頼する。' AS 道具
+  '中止せずに、AI が、step 1-2 の前提ツールの確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度依頼する。' AS 直す
   FROM 子;
 CREATE VIEW 中止(理由, 次) AS SELECT
   CASE 段
@@ -1998,7 +1998,7 @@ CREATE VIEW 中止(理由, 次) AS SELECT
     ELSE 'E2E テスト準備情報を作れない(' || 一 || ')' END,
   CASE
     WHEN 段 = '確かめ' THEN substr(道, 2, length(道) - 2) || ' と work/results/ の 2 つの report.json があり、スキルのフォルダに scripts/準備の検査/まとめ.sql/verified.sql があるかを確かめてから、もう一度依頼する。'
-    ELSE 道具 END
+    ELSE 直す END
   FROM 子の終了 WHERE 終了 = 2;
 CREATE VIEW 引き継ぎ(引き継ぐ) AS SELECT coalesce(j ->> '$."前"."ある"' AND j ->> '$."前"."読めた"', 0) FROM 材;
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT NULL, NULL, NULL, NULL WHERE 0;
@@ -2691,7 +2691,7 @@ CREATE VIEW 出す行(j, 数, 最初) AS SELECT CASE WHEN (SELECT count(*) FROM 
 CREATE VIEW 止める(j) AS
   SELECT json_object('終了', 終了, '理由', 理由, '次', 読.次, '行', json_array()) FROM 読, 入
   UNION ALL SELECT json_object('終了', 2, '理由', 理由, '次', 次, '行', json_array()) FROM 書
-  UNION ALL SELECT json_object('終了', 2, '理由', 道 || ' の形の確かめを実行できない。', '次', '中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する。', '行', json(r -> '$.lines')) FROM 外れ, 入 WHERE r ->> 'code' = 2
+  UNION ALL SELECT json_object('終了', 2, '理由', 道 || ' の形の確かめを実行できない。', '次', '中止せずに、AI が、step 1-2 の前提ツールの確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する。', '行', json(r -> '$.lines')) FROM 外れ, 入 WHERE r ->> 'code' = 2
   UNION ALL SELECT json_object('終了', 終了, '理由', 道 || ' の中身が、形のファイル ' || 形 || '.schema.json に合わない(' || 数 || ' 件。' || 最初 || ')。', '次', 次, '行', json(j)) FROM 外れ, 入, 出す行 WHERE r ->> 'code' = 1 AND 数 > 0;
 CREATE TABLE 出力(名前 TEXT, 値 TEXT);
 INSERT INTO 出力 SELECT '受け', json_object('中身', CASE WHEN 動作 = '読む' AND NOT EXISTS (SELECT 1 FROM 読) THEN json(読み解く(全文(道))) END, '止める', json((SELECT j FROM 止める LIMIT 1))) FROM 入;

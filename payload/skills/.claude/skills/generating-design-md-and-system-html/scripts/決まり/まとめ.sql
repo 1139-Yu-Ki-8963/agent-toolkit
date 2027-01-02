@@ -1,6 +1,6 @@
 -- このフォルダの決まりを 1 本にまとめた物。行「-- ■ 名前.sql」から次の「-- ■」の前までが、道「まとめ.sql/名前.sql」の指す決まりになる
 -- ■ check-design-md-draft.sql
--- 目的: 一時フォルダの DESIGN.md の下書きを Google の検査の道具と決まりで検査した事実から、5 つの条件(lint の errors が 0、contrast-ratio の new が 0 件、既にある行の missing が 0 件、violations が 0 件、unreflected が 0 件)がすべて成り立つかを決める。決定の記録の値の決定は、既にある DESIGN.md の値より優先するので、決めたトークンの violations と、決めた値を指す既にある部品の分は数えない
+-- 目的: 一時フォルダの DESIGN.md の下書きを Google の検査のパッケージと決まりで検査した事実から、5 つの条件(lint の errors が 0、contrast-ratio の new が 0 件、既にある行の missing が 0 件、violations が 0 件、unreflected が 0 件)がすべて成り立つかを決める。決定の記録の値の決定は、既にある DESIGN.md の値より優先するので、決めたトークンの violations と、決めた値を指す既にある部品の分は数えない
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/check-design-md-draft.sql --事実 tool-facts.mjs tools:="<ツールのフォルダ>" tmp:="<一時フォルダ>" project:="<プロジェクトのフォルダ>" [last:=1](検査の指摘を直したあとの検査し直しのとき)
 -- 書くもの: <一時フォルダ>/検査の結果.json(標準出力と同じ中身)、lint-draft.json、lint-existing.json、lint-template.json、既にある行の期待.md。標準出力に JSON の 1 行(errors、warnings、errorFindings、contrast、decidedContrast、otherWarnings、missing、violations、unreflected、pass)
 -- 終了コード: 0 は 5 つの条件がすべて成り立つ。5 は成り立たない条件がある(last なし)。1 は last で成り立たない条件があるか、決定の記録か画面の見た目の現状調査結果.json の形かつながりが外れた。2 は呼び出しの誤りか、検査できない(読むファイルがない、一時フォルダの JSON が形に合わない、既にある DESIGN.md か雛形を lint できない)。8 は前提ツールの @google/design.md がないか、壊れている
@@ -22,12 +22,12 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
       'もう一度依頼する。一時フォルダのファイルは、スキルが作り直す。', 2
       FROM (SELECT *, (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(外れ, '$.lines') WHERE key < 3) AS t FROM 一時) WHERE json_extract(外れ, '$.code') <> 0
     UNION ALL SELECT 4, json_extract(j, '$.reason'), json_extract(j, '$.next'), 1 FROM 事実 WHERE 名 = '入力の中止'
-    UNION ALL SELECT 5, iif(l, 'DESIGN.md の下書きが、Google の検査の道具とスクリプトの検査を通らない(', 'DESIGN.md の下書きを Google の検査の道具で検査できない(') || json_extract(j, '$.誤り') || ')。', iif(具, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', p || ' を確かめてから、もう一度依頼する。'), iif(具, 8, 2 - l) FROM (SELECT *, ifnull(json_extract(j, '$.道具'), 0) AS 具, last AND j -> '$.lint' IS NULL AND j -> '$.道具' IS NULL AS l FROM 事実, 引数), 下書きの道 WHERE 名 = '下書き' AND json_extract(j, '$.誤り') IS NOT NULL
-    -- 前の版の形と文章の形の DESIGN.md は、道具が読むトークンを持たないので、lint できないときは、比べる値がないものとする。
-    UNION ALL SELECT 6, '既にある ' || 道(project, 'DESIGN.md') || ' を Google の検査の道具で検査できない(' || json_extract(j, '$.誤り') || ')。', 'その DESIGN.md の front matter を直すか、別の名前に変えてから、もう一度依頼する。', 2 FROM 事実, 引数 WHERE 名 = '既存' AND json_extract(j, '$.誤り') IS NOT NULL AND (j -> '$.lint' IS NOT NULL OR (SELECT 値 FROM 値 WHERE 名前 = '既存の形') = 'front matter のトークンの形')
+    UNION ALL SELECT 5, iif(l, 'DESIGN.md の下書きが、Google の検査のパッケージとスクリプトの検査を通らない(', 'DESIGN.md の下書きを Google の検査のパッケージで検査できない(') || json_extract(j, '$.誤り') || ')。', iif(具, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', p || ' を確かめてから、もう一度依頼する。'), iif(具, 8, 2 - l) FROM (SELECT *, ifnull(json_extract(j, '$.読めない'), 0) AS 具, last AND j -> '$.lint' IS NULL AND j -> '$.読めない' IS NULL AS l FROM 事実, 引数), 下書きの道 WHERE 名 = '下書き' AND json_extract(j, '$.誤り') IS NOT NULL
+    -- 前の版の形と文章の形の DESIGN.md は、パッケージが読むトークンを持たないので、lint できないときは、比べる値がないものとする。
+    UNION ALL SELECT 6, '既にある ' || 道(project, 'DESIGN.md') || ' を Google の検査のパッケージで検査できない(' || json_extract(j, '$.誤り') || ')。', 'その DESIGN.md の front matter を直すか、別の名前に変えてから、もう一度依頼する。', 2 FROM 事実, 引数 WHERE 名 = '既存' AND json_extract(j, '$.誤り') IS NOT NULL AND (j -> '$.lint' IS NOT NULL OR (SELECT 値 FROM 値 WHERE 名前 = '既存の形') = 'front matter のトークンの形')
     UNION ALL SELECT 7, '雛形の一覧 ../共通/assets/雛形の一覧.json を読めない(' || 誤り || ')。', 'スキルを入れ直してから、もう一度依頼する。', 2 FROM 雛形 WHERE 誤り IS NOT NULL
     UNION ALL SELECT 7, '雛形の一覧 ../共通/assets/雛形の一覧.json に、決定の記録の雛形の行がない。', 'スキルを入れ直すか、generating-design-decision-record を流して決定の記録を作り直してから、もう一度依頼する。', 2 FROM 雛形 WHERE 誤り IS NULL AND 道 IS NULL
-    UNION ALL SELECT 8, '雛形 ' || 道 || ' を Google の検査の道具で検査できない(' || json_extract(検査, '$.誤り') || ')。', 'スキルを入れ直してから、もう一度依頼する。', 2 FROM 雛形 WHERE 検査 -> '$.lint' IS NULL AND json_extract(検査, '$.誤り') IS NOT NULL) ORDER BY 順;
+    UNION ALL SELECT 8, '雛形 ' || 道 || ' を Google の検査のパッケージで検査できない(' || json_extract(検査, '$.誤り') || ')。', 'スキルを入れ直してから、もう一度依頼する。', 2 FROM 雛形 WHERE 検査 -> '$.lint' IS NULL AND json_extract(検査, '$.誤り') IS NOT NULL) ORDER BY 順;
 -- 直した箇所は、決まった直し方で既にある値と変えたものなので、missing と violations に数えない。
 CREATE VIEW 直し AS SELECT json_extract(f.value, '$.path') AS path, json_extract(f.value, '$.古い行') AS 古い行 FROM 一時, json_each(読み解く(全文(道))) f WHERE 名 = '直した箇所' AND json_extract(外れ, '$.code') = 0;
 CREATE TABLE 決めた(名 TEXT PRIMARY KEY);
@@ -62,13 +62,13 @@ CREATE VIEW 出す物(名前, 中身) AS
     UNION ALL SELECT json_object('先', 道(tmp, '検査の結果.json'), 'json', json(j), '形', '../references/検査の結果.schema.json') FROM 引数, 結果)
   UNION ALL SELECT '形の外れ', json_object('理由', '検査の結果.json が形のファイル 検査の結果.schema.json に合わない({最初})。', '次', 'もう一度依頼する。一時フォルダのファイルは、スキルが作り直す。', '終了', 2)
   UNION ALL SELECT '表示', json_array(j || '') FROM 結果
-  UNION ALL SELECT '後で中止', json_object('理由', 'DESIGN.md の下書きが、Google の検査の道具とスクリプトの検査を通らない(' || (SELECT group_concat(文, '、' ORDER BY 順, i) FROM 残り) || ')。', '次', p || ' を確かめてから、もう一度依頼する。', '終了', 1) FROM 結果, 引数, 下書きの道 WHERE last AND NOT pass
+  UNION ALL SELECT '後で中止', json_object('理由', 'DESIGN.md の下書きが、Google の検査のパッケージとスクリプトの検査を通らない(' || (SELECT group_concat(文, '、' ORDER BY 順, i) FROM 残り) || ')。', '次', p || ' を確かめてから、もう一度依頼する。', '終了', 1) FROM 結果, 引数, 下書きの道 WHERE last AND NOT pass
   UNION ALL SELECT '終了', iif(pass, 0, 5) FROM 結果;
 -- ■ check-design-md-spec.sql
 -- 目的: ツールのフォルダの @google/design.md の仕様(design.md spec の出力)の sha256 を、DESIGN.mdの形.md の章「元にした Google の仕様の版」の sha256 と比べ、npm の最新版の仕様をまだ確かめていないかを決める。npm もネットワークも使わない(最新版は、npm view の出力を引数で受ける)
--- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/check-design-md-spec.sql --事実 tool-facts.mjs tools:="<仕様を出す道具を入れたフォルダ>" form:="<DESIGN.mdの形.md のパス>" latest:="<npm view が出した最新版>" [record:="<最新版の仕様を確かめた記録のファイル>"] [write-record:="<記録を書くファイル>"]
+-- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/check-design-md-spec.sql --事実 tool-facts.mjs tools:="<仕様を出すパッケージを入れたフォルダ>" form:="<DESIGN.mdの形.md のパス>" latest:="<npm view が出した最新版>" [record:="<最新版の仕様を確かめた記録のファイル>"] [write-record:="<記録を書くファイル>"]
 -- 書くもの: 標準出力に JSON の 1 行(latest、formVersion、formSha256、specVersion、sha256、match、recordedVersion、latestSpecDiffers、latestCheckNeeded)。write-record のときは、そのファイルに版と仕様の sha256(形と違うときも書き、次の実行が同じ最新版で確かめ直さないようにする)
--- 終了コード: 0 は仕様が形と同じで、最新版を確かめる要がない(write-record のときは記録を書いた)。1 は write-record のときに道具の版が最新版でないか記録を書けない。2 は呼び出しの誤りか、記録を読めない。8 は前提ツールの @google/design.md がないか、壊れているか、仕様が形と違う。5 は形と同じで、最新版の仕様をまだ確かめていない。6 は write-record のときに、最新版の仕様が形と違い、違いを記録に書いた
+-- 終了コード: 0 は仕様が形と同じで、最新版を確かめる要がない(write-record のときは記録を書いた)。1 は write-record のときにパッケージの版が最新版でないか記録を書けない。2 は呼び出しの誤りか、記録を読めない。8 は前提ツールの @google/design.md がないか、壊れているか、仕様が形と違う。5 は形と同じで、最新版の仕様をまだ確かめていない。6 は write-record のときに、最新版の仕様が形と違い、違いを記録に書いた
 -- 2 つ以上の step が使う理由: 引数の違い
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE TABLE 引数 AS SELECT * FROM (SELECT (SELECT 値 FROM 値 WHERE 名前 = 'tools') AS tools, (SELECT 値 FROM 値 WHERE 名前 = 'form') AS form, 刈る((SELECT 値 FROM 値 WHERE 名前 = 'latest')) AS latest,
@@ -76,29 +76,29 @@ CREATE TABLE 引数 AS SELECT * FROM (SELECT (SELECT 値 FROM 値 WHERE 名前 =
 -- ほかの章の値を読まないように、章「元にした Google の仕様の版」の見出しから、次の章の前までを読む。
 CREATE VIEW 章(t) AS SELECT json_extract(全部の語('(## 元にした Google の仕様の版[\s\S]*?)(?:\n## |$)', ifnull(全文(form), '')), '$[0]') FROM 引数;
 CREATE TABLE 形の版 AS SELECT json_extract(全部の語('`@google/design\.md` の `([^`]+)`', ifnull(t, '')), '$[0]') AS 版, json_extract(全部の語('sha256: `([0-9a-f]{64})`', ifnull(t, '')), '$[0]') AS sha FROM 章;
--- 壊れた記録は、記録がないものとして、最新版の仕様を確かめ直させる。形を確かめる道具を読めないときだけ止まる。
+-- 壊れた記録は、記録がないものとして、最新版の仕様を確かめ直させる。形を確かめるパッケージを読めないときだけ止まる。
 CREATE TABLE 記録 AS SELECT 読み解く(全文(record)) AS j, CASE WHEN 読み解く(全文(record)) IS NOT NULL THEN 形の外れ(形, record) END AS 外れ FROM 引数;
-CREATE TABLE 比べ AS SELECT latest, 版, sha, json_extract(中身, '$.版') AS 道具の版, json_extract(中身, '$.sha256') AS 仕様, ifnull(json_extract(中身, '$.sha256') = sha, 0) AS 同じ,
+CREATE TABLE 比べ AS SELECT latest, 版, sha, json_extract(中身, '$.版') AS パッケージの版, json_extract(中身, '$.sha256') AS 仕様, ifnull(json_extract(中身, '$.sha256') = sha, 0) AS 同じ,
     CASE WHEN json_extract(j, '$.sha256') = sha THEN json_extract(j, '$.version') END AS 確かめた版,
     ifnull(json_extract(j, '$.version') = latest AND json_extract(j, '$.sha256') <> sha, 0) AS 違うと知った, 書く
   FROM 引数, 形の版 LEFT JOIN 記録 ON json_extract(外れ, '$.code') = 0 LEFT JOIN ファイル ON 名前 = '仕様';
-CREATE VIEW 結果 AS SELECT *, latest <> 版 AND latest IS NOT 確かめた版 AND NOT 違うと知った AND 道具の版 IS NOT latest AS 確かめる, 書く IS NOT NULL AND 道具の版 IS NOT latest AS 入らない FROM 比べ;
+CREATE VIEW 結果 AS SELECT *, latest <> 版 AND latest IS NOT 確かめた版 AND NOT 違うと知った AND パッケージの版 IS NOT latest AS 確かめる, 書く IS NOT NULL AND パッケージの版 IS NOT latest AS 入らない FROM 比べ;
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT '引数', '呼び出しの誤り: ' || t, 'スキルのフォルダに references/DESIGN.mdの形.md と scripts/決まり/まとめ.sql/check-design-md-spec.sql があるかを確かめ、なければ、スキルを入れ直してから、もう一度実行する。', 2 FROM (
     SELECT 'tools、form、latest の 3 つが要る' AS t FROM 引数 WHERE ifnull(tools, '') = '' OR ifnull(form, '') = '' OR ifnull(latest, '') = ''
     UNION ALL SELECT '知らない引数: ' || CASE WHEN 名前 = '余り' THEN 値 ELSE 名前 END FROM 値 WHERE 名前 NOT IN ('tools', 'form', 'latest', 'record', 'write-record', 'スキルのフォルダ')
     UNION ALL SELECT 'DESIGN.md の形のファイルがない: ' || form FROM 引数 WHERE NOT 在るか(form)
     UNION ALL SELECT 'DESIGN.md の形のファイルに、章「元にした Google の仕様の版」の版と sha256 がない' FROM 形の版 WHERE 版 IS NULL OR sha IS NULL)
-  UNION ALL SELECT '道具', 'design.md spec を実行できない: ' || json_extract(中身, '$.誤り'), iif(書く IS NULL, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', '一時フォルダに入れた @google/design.md の最新版を確かめてから、もう一度実行する。'), iif(書く IS NULL, 8, 2) FROM ファイル, 引数 WHERE 名前 = '仕様' AND json_extract(中身, '$.誤り') IS NOT NULL
+  UNION ALL SELECT 'パッケージ', 'design.md spec を実行できない: ' || json_extract(中身, '$.誤り'), iif(書く IS NULL, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', '一時フォルダに入れた @google/design.md の最新版を確かめてから、もう一度実行する。'), iif(書く IS NULL, 8, 2) FROM ファイル, 引数 WHERE 名前 = '仕様' AND json_extract(中身, '$.誤り') IS NOT NULL
   UNION ALL SELECT '記録', record || ' を形のファイル checked-spec.schema.json で確かめられない(' || json_extract(外れ, '$.lines[0]') || ')。', 'ツールのフォルダの checked-spec.json を読めるかを確かめてから、もう一度依頼する。', 2 FROM 記録, 引数 WHERE json_extract(外れ, '$.code') = 2
   UNION ALL SELECT '記録', 書く || ' を書けないか、書いた中身が形に合わない(書く先のフォルダがない)。', 'ツールのフォルダに書けるかを確かめてから、もう一度実行する。', 1 FROM 結果 WHERE 書く IS NOT NULL AND NOT 入らない AND NOT フォルダか(親(書く));
 CREATE VIEW 出す物(名前, 中身) AS
-  SELECT '表示', json_array(json_object('latest', latest, 'formVersion', 版, 'formSha256', sha, 'specVersion', 道具の版, 'sha256', 仕様, 'match', json(iif(同じ, 'true', 'false')), 'recordedVersion', 確かめた版,
+  SELECT '表示', json_array(json_object('latest', latest, 'formVersion', 版, 'formSha256', sha, 'specVersion', パッケージの版, 'sha256', 仕様, 'match', json(iif(同じ, 'true', 'false')), 'recordedVersion', 確かめた版,
       'latestSpecDiffers', json(iif(違うと知った OR (書く IS NOT NULL AND NOT 入らない AND NOT 同じ), 'true', 'false')), 'latestCheckNeeded', json(iif(確かめる, 'true', 'false'))) || '') FROM 結果
   UNION ALL SELECT '書く', json_array(json_object('先', 書く, '形', '../references/checked-spec.schema.json', 'json', json_object('version', latest, 'sha256', 仕様))) FROM 結果 WHERE 書く IS NOT NULL AND NOT 入らない
   UNION ALL SELECT '書けない', json_object('理由', '{先} を書けないか、書いた中身が形に合わない({コード})。', '次', 'ツールのフォルダに書けるかを確かめてから、もう一度実行する。', '終了', 1)
-  UNION ALL SELECT '後で中止', json_object('理由', '@google/design.md の最新版 ' || latest || ' を一時フォルダに入れられなかった(今ある版: ' || ifnull(道具の版, 'なし') || ')。', '次', 'npm がネットワークにつながることを確かめてから、もう一度実行する。', '終了', 1) FROM 結果 WHERE 入らない
-  UNION ALL SELECT '後で中止', json_object('理由', 'ツールのフォルダの @google/design.md ' || ifnull(道具の版, 'なし') || ' の仕様の sha256 ' || ifnull(仕様, 'なし') || ' が、DESIGN.md の形の元にした仕様(@google/design.md ' || 版 || ')の sha256 ' || sha || ' と違う。',
+  UNION ALL SELECT '後で中止', json_object('理由', '@google/design.md の最新版 ' || latest || ' を一時フォルダに入れられなかった(今ある版: ' || ifnull(パッケージの版, 'なし') || ')。', '次', 'npm がネットワークにつながることを確かめてから、もう一度実行する。', '終了', 1) FROM 結果 WHERE 入らない
+  UNION ALL SELECT '後で中止', json_object('理由', 'ツールのフォルダの @google/design.md ' || ifnull(パッケージの版, 'なし') || ' の仕様の sha256 ' || ifnull(仕様, 'なし') || ' が、DESIGN.md の形の元にした仕様(@google/design.md ' || 版 || ')の sha256 ' || sha || ' と違う。',
       '次', '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。入れ直しても違うときは、スキルのフォルダの references/DESIGN.mdの形.md を、design.md spec が出す仕様に合わせて直し、章「元にした Google の仕様の版」の値を書き換える。', '終了', 8) FROM 結果 WHERE 書く IS NULL AND NOT 同じ
   UNION ALL SELECT '終了', CASE WHEN 書く IS NOT NULL THEN iif(同じ, 0, 6) ELSE iif(確かめる, 5, 0) END FROM 結果;
 -- ■ check-existing-lines-kept.sql
@@ -245,7 +245,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 道, 'HTML ' || 
 CREATE VIEW 出す物(名前, 中身) AS SELECT '表示', json_array('確かめた: ' || 道) FROM 元
   UNION ALL SELECT '点', json_group_array(t ORDER BY a, b) FROM 点 UNION ALL SELECT '外', json_group_array(t) FROM 外;
 -- ■ check-token-merge.sql
--- 目的: 道具が解決した front matter のトークン(DESIGN.md の下書き、既にある DESIGN.md、ルールの文書)から、既にあるトークンと部品の値が変わっていないか、既にあるトークンと同じ値のトークンを新しい名前で追加していないか、ルールの文書の部品を同じ値で追加したか、ルールの文書のトークンの値が下書きのトークンか「- 採らなかった決まり:」の行に残っているかを確かめる
+-- 目的: パッケージが解決した front matter のトークン(DESIGN.md の下書き、既にある DESIGN.md、ルールの文書)から、既にあるトークンと部品の値が変わっていないか、既にあるトークンと同じ値のトークンを新しい名前で追加していないか、ルールの文書の部品を同じ値で追加したか、ルールの文書のトークンの値が下書きのトークンか「- 採らなかった決まり:」の行に残っているかを確かめる
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/check-token-merge.sql --事実 tool-facts.mjs tools:="<ツールのフォルダ>" draft:="<DESIGN.md の下書き>" [existing:="<既にある DESIGN.md>"] [rule:="<ルールの文書>" rule2:=…]
 -- 書くもの: 標準出力に JSON の 1 行(violations は違反の kind と path。「既にあるトークンと同じ値の新しい名前」は、既にある名前の existing も持つ)
 -- 終了コード: 0 は違反なし。1 は違反あり。2 は呼び出しの誤りか、ファイルを読めない。8 は前提ツールの @google/design.md がないか、壊れている
@@ -282,7 +282,7 @@ CREATE VIEW 違反(順, a, b, c, kind, path, existing) AS
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '引数', '呼び出しの誤り: ' || t, iif(具, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', '引数と、引数のファイルが読めるかを確かめてから、もう一度実行する。'), iif(具, 8, 2) FROM (
     SELECT '知らない引数: ' || CASE WHEN 名前 = '余り' THEN 値 ELSE 名前 END AS t, 0 AS 具 FROM 値 WHERE NOT regexp('^(tools|draft|existing|rule\d*|スキルのフォルダ)$', 名前)
     UNION ALL SELECT 'tools と draft の 2 つが要る', 0 WHERE NOT EXISTS(SELECT 1 FROM ファイル WHERE 名前 = '下書き')
-    UNION ALL SELECT json_extract(j, '$.誤り'), ifnull(json_extract(j, '$.道具'), 0) FROM 読んだ WHERE 側 < 2 AND json_extract(j, '$.誤り') IS NOT NULL);
+    UNION ALL SELECT json_extract(j, '$.誤り'), ifnull(json_extract(j, '$.読めない'), 0) FROM 読んだ WHERE 側 < 2 AND json_extract(j, '$.誤り') IS NOT NULL);
 CREATE VIEW 出す物(名前, 中身) AS
   SELECT '表示', json_array(json_object('violations', json((SELECT json_group_array(json(iif(existing IS NULL, json_object('kind', kind, 'path', path), json_object('kind', kind, 'path', path, 'existing', existing))) ORDER BY 順, a, b, c) FROM 違反))) || '')
   UNION ALL SELECT '終了', EXISTS(SELECT 1 FROM 違反);
@@ -307,7 +307,7 @@ CREATE VIEW 飛ばす(理由) AS SELECT CASE
     WHEN NOT 在るか(js) THEN 'textlint がない(' || js || ')'
     WHEN NOT 在るか(道(dir, '.textlintrc.json')) THEN '.textlintrc.json がない(' || 道(dir, '.textlintrc.json') || ')'
     WHEN NOT 在るか(道(dir, 'ai-words-dict.json')) THEN '禁止語の辞書がない(' || 道(dir, 'ai-words-dict.json') || ')' END
-  FROM (SELECT json_extract(中身, '$.js') AS js, json_extract(中身, '$.dir') AS dir FROM ファイル WHERE 名前 = '禁止語の道具');
+  FROM (SELECT json_extract(中身, '$.js') AS js, json_extract(中身, '$.dir') AS dir FROM ファイル WHERE 名前 = 'textlintの場所');
 CREATE VIEW 外れ(順, t) AS
   SELECT 0, '書く先のファイルがある」に合わない(ファイルがない)' FROM 引数 WHERE NOT 在るか(f)
   UNION ALL SELECT 1, 'checkLinks」に合わない(リンク先のファイルがない: ' || (SELECT group_concat(元, '、' ORDER BY i) FROM 切れた) || ')' WHERE EXISTS(SELECT 1 FROM 切れた)
@@ -341,7 +341,7 @@ CREATE VIEW 背景(c) AS SELECT lower(値) FROM 値 WHERE 名前 = 'backdrop'
 CREATE TABLE 指摘(順 INTEGER, i INTEGER, path TEXT, message TEXT);
 INSERT INTO 指摘 SELECT l.順, f.key, json_extract(f.value, '$.path'), json_extract(f.value, '$.message')
   FROM lint l, json_each(l.j, '$.findings') f WHERE l.読めない IS NULL AND json_extract(f.value, '$.rule') = 'contrast-ratio';
--- 道具の message の textColor と backgroundColor の色。6 桁の色と、あれば 2 桁の透明度。
+-- パッケージの message の textColor と backgroundColor の色。6 桁の色と、あれば 2 桁の透明度。
 CREATE TABLE 色(i INTEGER, どれ TEXT, h TEXT);
 INSERT INTO 色 SELECT i, k.column1, json_extract(全部の語(k.column2, lower(message)), '$[0]')
   FROM 指摘, (VALUES ('text', 'textcolor \((#[0-9a-f]+)\) on backgroundcolor \((?:#[0-9a-f]+)\)'), ('bg', 'textcolor \((?:#[0-9a-f]+)\) on backgroundcolor \((#[0-9a-f]+)\)')) k
@@ -370,7 +370,7 @@ CREATE TABLE 比(i INTEGER PRIMARY KEY, v REAL);
 INSERT INTO 比 SELECT t.i, floor((max(t.l, u.l) + 0.05) / (min(t.l, u.l) + 0.05) * 100 + 0.5) / 100.0
   FROM 輝度 t JOIN 輝度 u ON u.i = t.i AND u.side = 0 WHERE t.side = 1
     AND EXISTS(SELECT 1 FROM 値の色 x JOIN 値の色 y ON y.i = x.i WHERE x.i = t.i AND x.どれ = 'bg' AND y.どれ = 'text' AND (x.a < 1 OR y.a < 1));
--- 道具が重ねずに出した誤った warning を先に分け、path と message が同じ警告を持つ出どころで分ける。
+-- パッケージが重ねずに出した誤った warning を先に分け、path と message が同じ警告を持つ出どころで分ける。
 CREATE VIEW 分けた(i, path, message, category, ratio) AS
   SELECT f.i, f.path, f.message, CASE
       WHEN p.v >= 4.5 THEN 'translucent'
@@ -498,7 +498,7 @@ CREATE VIEW 規則(n) AS SELECT count(*) FROM v, json_each(分ける(全文(desi
 CREATE VIEW 出す物(名前, 中身) AS
   SELECT '表示', CASE
     WHEN mode = 'spec' AND latest = form THEN '[]'
-    WHEN mode = 'spec' AND differs = 'true' THEN json_array('npm の @google/design.md の新しい版 ' || latest || ' は、仕様が DESIGN.md の形を作った版 ' || form || ' と違います。' || form || ' の道具で検査して進めます。新しい版の仕様に合わせるには、スキルの更新が要ります。')
+    WHEN mode = 'spec' AND differs = 'true' THEN json_array('npm の @google/design.md の新しい版 ' || latest || ' は、仕様が DESIGN.md の形を作った版 ' || form || ' と違います。' || form || ' のパッケージで検査して進めます。新しい版の仕様に合わせるには、スキルの更新が要ります。')
     WHEN mode = 'spec' THEN json_array('npm に @google/design.md の新しい版 ' || latest || ' がありますが、仕様は DESIGN.md の形を作った版 ' || form || ' と同じです。' || form || ' のまま進めます。')
     ELSE json_array(
       CASE WHEN status = '書く' THEN 'DESIGN.md を書きました。規則は ' || (SELECT n FROM 規則) || ' 件です。DESIGN.md: ' || design ELSE 'DESIGN.md は、決定の記録から変わる箇所がなく、書き換えませんでした。DESIGN.md: ' || design END,

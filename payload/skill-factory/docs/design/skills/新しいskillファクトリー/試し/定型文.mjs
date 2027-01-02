@@ -1,5 +1,5 @@
-// 目的: 用紙と直しの文を、設計担当の定型文(表 sentence_type)に結ぶ。当たる定型文がない文は、似た定型文と、どれも当たらない理由を持つ行にして登録する。理由を書くのは人か AI で、この部品は作らない
-// 読むもの: 渡された DB、雛形の定型文.json(用紙が決めて入れる文の理由)、作業フォルダの 新しい定型文.json(書き手の文の理由)。 書くもの: 渡された DB、新しい定型文.json(理由の空いた行を足す)
+// 目的: 登録データと直しの文を、設計担当の定型文(表 sentence_type)に結ぶ。当たる定型文がない文は、似た定型文と、どれも当たらない理由を持つ行にして登録する。理由を書くのは人か AI で、この部品は作らない
+// 読むもの: 渡された DB、雛形の定型文.json(登録データが決めて入れる文の理由)、作業フォルダの 新しい定型文.json(書き手の文の理由)。 書くもの: 渡された DB、新しい定型文.json(理由の空いた行を足す)
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { designFile, dup, lib, steps, types } from './設計.mjs';
 const { q, resolver } = lib; const { formOf, hook, loadForms, newType, readLines, shapeOf, split, trim, useForms } = types;

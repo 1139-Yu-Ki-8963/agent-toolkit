@@ -2,5 +2,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-// 道具の版.sql は、確かめる.mjs の「道具」の呼び方が使う
-for (const f of fs.readdirSync(here).filter((f) => f.endsWith('.sql') && f !== '道具の版.sql')) test(`${f} は、入力がないと 2`, () => assert.equal(spawnSync(process.execPath, [path.join(here, '確かめる.mjs'), path.join(here, f)], { encoding: 'utf8' }).status, 2));
+// 前提ツールの版.sql は、確かめる.mjs の「前提ツール」の呼び方が使う
+for (const f of fs.readdirSync(here).filter((f) => f.endsWith('.sql') && f !== '前提ツールの版.sql')) test(`${f} は、入力がないと 2`, () => assert.equal(spawnSync(process.execPath, [path.join(here, '確かめる.mjs'), path.join(here, f)], { encoding: 'utf8' }).status, 2));

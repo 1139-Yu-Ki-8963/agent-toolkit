@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-in-db.mjs が、DB が断った理由を表の行にし、登録できたときは 0 行にし、道具が動かないときと引数の誤りで止まるかを確かめる
+// 目的: check-in-db.mjs が、DB が断った理由を表の行にし、登録できたときは 0 行にし、登録のコマンドが動かないときと引数の誤りで止まるかを確かめる
 // 引数: なし
 // 読むもの: 1 つ上の check-in-db.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -32,7 +32,7 @@ test('断った理由を 1 件 1 行にし、名指しされたファイルを�
   assert.equal(s.対象のファイルの一覧.length, 2); assert.match(s.スキルの中身のハッシュ値, /^[0-9a-f]{12}$/);
 });
 test('登録できたときは 0 行にする', () => { assert.equal(run('登録できた: summarizing-logs', 0).status, 0); assert.equal(found(), ''); });
-test('登録の道具が結果を出さないとき、スキルがないとき、引数の誤りは 2', () => {
+test('登録のコマンドが結果を出さないとき、スキルがないとき、引数の誤りは 2', () => {
   assert.equal(run('停止した', 1).status, 2);
   assert.equal(run('登録できた: x', 0, [root, path.join(root, 'ない')]).status, 2);
   assert.equal(run('登録できた: x', 0, []).status, 2);

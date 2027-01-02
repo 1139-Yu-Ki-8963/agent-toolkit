@@ -317,7 +317,7 @@ export function formCols(root) {
     for (const x of [...(n.anyOf ?? []), ...(n.oneOf ?? []), ...(n.allOf ?? []), n.then, n.else]) visit(x, pre, need, seen); };
   visit(root, '', 0, []); return out;
 }
-// 道具の版。動かした時に、表 scan_run に書く。npm の道具は、その package.json の版。この設計のスクリプトが調べる道具は、動かした node の版と、見つけ方の番号(見つけ方を変えたら、手で 1 上げる。スクリプトの中身の値は使わない)
+// ツールの版。動かした時に、表 scan_run に書く。npm のツールは、その package.json の版。この設計のスクリプトが調べるツールは、動かした node の版と、見つけ方の番号(見つけ方を変えたら、手で 1 上げる。スクリプトの中身の値は使わない)
 const FINDER = 1; const pkgVersion = (name, file) => { try { return `${name} ${JSON.parse(readFileSync(file, 'utf8')).version}`; } catch { return null; } };
 export function toolVersion(tool) {
   if (tool === 'textlint') { const t = textlintTool(); return t && pkgVersion('textlint', path.join(path.dirname(t.bin), '..', 'package.json')); }
@@ -487,7 +487,7 @@ export function collect({ db, skill, hash, dir, names, traced, danger, secrets, 
   // danger と secrets は、調べるかどうか(真のときに調べる)。2 つは、フォルダの 1 回の読み込みを使う
   const [safety, secret] = runDanger(['check-safety-text', 'check-secrets'], dir, db, tree).map((m, i) => ([danger, secrets][i] ? m : null));
   for (const e of files) { const f = e.path; const buf = e.buf; const rows = fileFacts(f, buf.toString('utf8'), who); if (!e.common) rows.push(...movedPathFacts(f, buf.toString('utf8'), own, common)); for (const h of safety?.get(f) ?? []) rows.push({ line: h.line, kind: '危険の型', val: h.val, num: 0 }); for (const h of secret?.get(f) ?? []) rows.push({ line: h.line, kind: '秘密の型', val: h.val, num: 0 }); rows.push(...textFacts(f, buf.toString('utf8'), e.common ? (/^scripts\/.*\.(mjs|cjs|js|sh)$/.test(f) ? 0o100755 : 0o100644) : fs.statSync(path.join(dir, partOf(f)?.file ?? f)).mode)); put(f, part.get(f) ?? sha(buf), rows); }
-  // DB の文の事実(1 文ごとの動作の数と、「何の」が要る語の直前の名前)。分析の道具がないときは、書かない(DB が「調べていない文」で断る)
+  // DB の文の事実(1 文ごとの動作の数と、「何の」が要る語の直前の名前)。形態素解析のパッケージがないときは、書かない(DB が「調べていない文」で断る)
   const lines = []; const words = db.prepare('SELECT word FROM sf_loose_word').all().map((r) => r.word); const one = new Set(db.prepare('SELECT acts FROM sf_one_action').all().map((r) => r.acts)); // one: 雛形の文が 1 文で書く、動作の並び
   const named = db.prepare('SELECT name FROM skill_output WHERE skill = ?1 UNION SELECT name FROM skill_input WHERE skill = ?1 UNION SELECT name FROM skill_artifact WHERE skill = ?1 UNION SELECT name FROM step_value WHERE skill = ?1').all(skill).map((r) => un(r.name)).sort((a, b) => b.length - a.length);
   for (const l of db.prepare("SELECT step_key, seq, text FROM step_line_all WHERE skill = ? AND kind = '文'").all(skill)) { if (!analyzer?.TOKENIZER) break;
@@ -512,7 +512,7 @@ export function collect({ db, skill, hash, dir, names, traced, danger, secrets, 
 // 目的: スキルの文とスクリプトの中のコマンドが、ツールの決まり(規約集 skill-writing-rule の規則 10-3、10-4、10-5)に合うかを調べる。
 //       DB の制約では止められない(文とスクリプトの中身の決まり)ので、直すコマンドが、直しのあとに新しく増えた件だけを止める。
 // 止めるもの: npx、npm install -g、--prefix と固定の版がないパッケージの npm install、yarn・pnpm・bun の追加、curl と wget での取得、node のほかの実行系。
-// 通すもの: 前提のツールを入れる Homebrew と winget、pip install(規則 10-3 が許す)、テストの中で動かさない文字(偽の道具、比べる値)、git clone、localhost への接続、パッケージの名前を書かない npm install と npm ci(対象のプロジェクトに入れる)。
+// 通すもの: 前提のツールを入れる Homebrew と winget、pip install(規則 10-3 が許す)、テストの中で動かさない文字(偽のツール、比べる値)、git clone、localhost への接続、パッケージの名前を書かない npm install と npm ci(対象のプロジェクトに入れる)。
 // 読むもの: 呼び出し側が渡した DB
 // 書くもの: なし
 const START = '(^|[\\s`\'"(=])'; const END = '(\\s|[`\'"),]|$)';
@@ -524,7 +524,7 @@ function npmPackages(line) {
 }
 // names は、登録したスキルごとのツールの名前。npm install の決まりは、この名前のパッケージを入れる行だけに当てる(対象のプロジェクトに入れる npm install は通す)
 const rulesFor = (names) => [
-  ['npx', (l) => new RegExp(`${START}npx${END}`).test(l.replace(/npx …/g, ''))], // 「npx …」は、ほかの道具の出力の引用
+  ['npx', (l) => new RegExp(`${START}npx${END}`).test(l.replace(/npx …/g, ''))], // 「npx …」は、ほかのスクリプトの出力の引用
   ['npm install -g', (l) => /npm\s+(install|i|add)(?![-\w])[^\n]*\s(-g|--global)(\s|$|[`'"])/.test(l)],
   ['--prefix と固定の版がない npm install', (l) => { const p = (npmPackages(l) ?? []).filter((w) => names.has(w.replace(/^(@?[^@]+)@.*$/, '$1'))); if (!p.length || /\s(-g|--global)(\s|$|[`'"])/.test(l)) return false; return !/--prefix/.test(l) || p.some((w) => !/@(\d+\.\d+\.\d+|<[^>]+>|\$\{[^}]+\})/.test(w.replace(/^@/, ''))); }],
   ['yarn・pnpm・bun の追加', (l) => /(^|[\s`'"(])(yarn|pnpm|bun)\s+add\b/.test(l)],

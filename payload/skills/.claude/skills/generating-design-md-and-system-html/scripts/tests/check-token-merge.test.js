@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/まとめ.sql/check-token-merge.sql を道具を使わずに確かめ、道具で読む分は、ツールのフォルダに道具があるときだけ流して終了コードを確かめる
+// 目的: 決まり 決まり/まとめ.sql/check-token-merge.sql をパッケージを使わずに確かめ、パッケージで読む分は、ツールのフォルダにパッケージがあるときだけ流して終了コードを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の 決まり/まとめ.sql/check-token-merge.sql、tool-facts.mjs、shared/、2 つ上の .tools/(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -19,7 +19,7 @@ const TOOLS = path.join(__dirname, "..", "..", ".tools");
 const HAS_TOOLS = fs.existsSync(path.join(TOOLS, "node_modules", "@google", "design.md", "dist", "linter", "index.js"));
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-token-merge-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
-// 解決したトークンの組を、道具を使わずに決まりへ渡し、違反を返す。
+// 解決したトークンの組を、パッケージを使わずに決まりへ渡し、違反を返す。
 const pairs = (s) => ({ 状態: Object.fromEntries(Object.entries(s).map(([g, m]) => [g, [...m].map(([n, v]) => [n, g === "components" ? [...v.properties] : v])])) });
 function check(draft, existing, rules, draftText = "") {
   const file = path.join(D, "draft-text.md");
@@ -103,11 +103,11 @@ test("既にある部品と同じ名前のルールの文書の部品は、既�
   assert.deepStrictEqual(check(e, e, [r]), []);
 });
 
-test("front matter のトークンだけを読み、道具が捨てた単位のない lineHeight を、YAML の生の値で補う", { skip: HAS_TOOLS ? false : "道具(.tools/)がない" }, async () => {
+test("front matter のトークンだけを読み、パッケージが捨てた単位のない lineHeight を、YAML の生の値で補う", { skip: HAS_TOOLS ? false : "パッケージ(.tools/)がない" }, async () => {
   const { default: facts } = await load("tool-facts.mjs");
   const read = async (name, text) => { const f = path.join(D, name); fs.writeFileSync(f, text); return (await facts({ tools: TOOLS, draft: f })).下書き.状態; };
   const s = await read("body.md", "---\nname: t\ntypography:\n  body-sm:\n    fontFamily: Example Sans\n    fontSize: 12px\n    lineHeight: 1.5\n---\n## Overview\n");
-  // 道具の版によって、単位のない値は、生の値か、単位が空の大きさになる
+  // パッケージの版によって、単位のない値は、生の値か、単位が空の大きさになる
   assert.strictEqual(s.typography[0][1].lineHeight.value ?? s.typography[0][1].lineHeight, 1.5);
   assert.deepStrictEqual([s.typography[0][1].fontSize.value, s.typography[0][1].fontSize.unit], [12, "px"]);
   assert.deepStrictEqual((await read("no-front.md", "## Overview\n")).colors, []);
@@ -119,7 +119,7 @@ test("lineHeight だけが違う typography は、同じ値の新しい名前と
   assert.deepStrictEqual(check({ ...state({}), typography: new Map([["body-sm", t(1.6)], ["body-sm-s1", t(1.5)]]) }, e, []), []);
 });
 
-test("道具で読むときも、単位のない lineHeight の違いを見つける", { skip: HAS_TOOLS ? false : "道具(.tools/)がない" }, () => {
+test("パッケージで読むときも、単位のない lineHeight の違いを見つける", { skip: HAS_TOOLS ? false : "パッケージ(.tools/)がない" }, () => {
   const e = path.join(D, "lh-e.md");
   const ng = path.join(D, "lh-ng.md");
   const ok = path.join(D, "lh-ok.md");
@@ -131,7 +131,7 @@ test("道具で読むときも、単位のない lineHeight の違いを見つ�
   assert.strictEqual(run(["--tools", TOOLS, "--draft", ok, "--existing", e]).status, 0);
 });
 
-test("道具がないときは、入れてよいかを聞く step へ進む終了コード 8", () => {
+test("パッケージがないときは、入れてよいかを聞く step へ進む終了コード 8", () => {
   const f = path.join(D, "no-tool.md");
   fs.writeFileSync(f, "---\nname: t\n---\n");
   const r = run(["--tools", path.join(D, "ない"), "--draft", f]);
@@ -139,7 +139,7 @@ test("道具がないときは、入れてよいかを聞く step へ進む終�
   assert.match(r.stderr, /1 回だけ聞き、入れて/);
 });
 
-test("道具で front matter を読み、違反があれば終了コード 1", { skip: HAS_TOOLS ? false : "道具(.tools/)がない" }, () => {
+test("パッケージで front matter を読み、違反があれば終了コード 1", { skip: HAS_TOOLS ? false : "パッケージ(.tools/)がない" }, () => {
   const e = path.join(D, "e.md");
   const d = path.join(D, "d.md");
   fs.writeFileSync(e, '---\nname: t\ncolors:\n  primary: "#3366cc"\n---\n## Overview\nx\n');

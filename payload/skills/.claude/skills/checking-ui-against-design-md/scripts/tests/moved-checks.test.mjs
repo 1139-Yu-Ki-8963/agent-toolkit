@@ -13,10 +13,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { SCRIPTS, checkAndWrite, finding, readJson, round, run, world } from './helper.mjs';
 
-test('前の版がスキルの道具のフォルダに作った npm のキャッシュを消し、ほかは残す', () => {
+test('前の版がスキルのツールのフォルダに作った npm のキャッシュを消し、ほかは残す', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'result-folder-'));
   try {
-    // 本物の道具のフォルダに触らないため、決まりと部品の写しを一時のスキルのフォルダで動かす
+    // 本物のツールのフォルダに触らないため、決まりと部品の写しを一時のスキルのフォルダで動かす
     const skill = path.join(tmp, 'skill');
     for (const f of ['../共通/scripts/shared/書き出す.mjs', '../共通/scripts/shared/確かめる.mjs', 'references/まとめ.sql']) fs.cpSync(path.join(SCRIPTS, '..', f), path.join(skill, f));
     fs.mkdirSync(path.join(skill, '.tools', '.npm-cache', '_cacache'), { recursive: true });

@@ -85,7 +85,7 @@ export function violationRows(db) {
   for (const b of list) for (const v of q(db, `WITH v(rule, skill, target) AS (${b}\n) SELECT rule, skill, target FROM v`)) seen.set(JSON.stringify([v.rule, v.skill, v.target]), { rule: v.rule, skill: v.skill, target: v.target });
   return [...seen.values()];
 }
-// 全部のスキルを「新」とみなして、全部の決まりを掛け、違反の全部を [{ rule, skill, target }] で返す。DB は、呼ぶ前のままに戻す。look は、「新」とみなしている間に、必ず呼ぶ(道具の結果など、ほかの決まりを足す所。違反が残っていても飛ばさない)
+// 全部のスキルを「新」とみなして、全部の決まりを掛け、違反の全部を [{ rule, skill, target }] で返す。DB は、呼ぶ前のままに戻す。look は、「新」とみなしている間に、必ず呼ぶ(検査のプログラムの結果など、ほかの決まりを足す所。違反が残っていても飛ばさない)
 // part が true(フォルダのスキルの一部だけを取り込む)のときは、ほかのスキルが使う共通のファイルを「どのスキルも使わない」と数えない
 export function allRules(db, look = () => [], part = false) {
   db.exec('SAVEPOINT all_rules');

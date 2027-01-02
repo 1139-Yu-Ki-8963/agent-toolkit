@@ -81,7 +81,7 @@ function loadSettings(repo) {
 async function loadTools() {
   const tools = process.env.RSC_TOOLS || path.join(SKILL_DIR, '.tools');
   const nm = path.join(tools, 'node_modules');
-  judgeScreen('道具', { 置き場: nm, pixelmatch: fs.existsSync(path.join(nm, 'pixelmatch')), pngjs: fs.existsSync(path.join(nm, 'pngjs')) });
+  judgeScreen('パッケージ', { 置き場: nm, pixelmatch: fs.existsSync(path.join(nm, 'pixelmatch')), pngjs: fs.existsSync(path.join(nm, 'pngjs')) });
   const req = createRequire(path.join(tools, 'loader.cjs'));
   const { PNG } = req('pngjs');
   const mod = await import(pathToFileURL(req.resolve('pixelmatch')).href);
@@ -618,7 +618,7 @@ async function record(requestFile, tmp, repoHint) {
 // 引数: "<見本のフォルダ>"
 // 読むもの: ../共通/assets/skill-output.css、../共通/assets/skill-output-theme.js、assets/report.css、assets/report.js、.tools の pngjs
 // 書くもの: <見本のフォルダ>/作業の前後のレポート.html、環境変数 TMPDIR の下の一時フォルダ rsc-sample-(終わる前に消す)
-// 終了コード: 0 は書いた。2 は引数の誤り。127 は道具がない(step 1-2 で、入れてよいかを聞いて入れ、同じコマンドを実行し直す)
+// 終了コード: 0 は書いた。2 は引数の誤り。127 はパッケージがない(step 1-2 で、入れてよいかを聞いて入れ、同じコマンドを実行し直す)
 async function makeSample() {
 
 const out = process.argv[2];

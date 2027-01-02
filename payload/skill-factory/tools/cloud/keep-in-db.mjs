@@ -1,7 +1,7 @@
 // 目的: 登録できたスキルを、使う人が選んだ DB に残す。form.mjs が呼ぶ。
 //   DB のファイルは、設定ファイル ~/.config/skill-factory/設定.json(環境変数 SKILL_FACTORY_CONFIG で替えられる)の欄 db で選ぶ。設定がなければ ~/.local/share/skill-factory/skills.db を新しく作る。
 //   ほかの表を持つ DB も選べる。その表と行は変えない。
-//   同じ名前のスキルが DB にあるときは、DB の写しの中で、残した用紙の全部から作り直し、全部を登録できたときだけ、元の DB と入れ替える。
+//   同じ名前のスキルが DB にあるときは、DB の写しの中で、残した登録データの全部から作り直し、全部を登録できたときだけ、元の DB と入れ替える。
 // 使い方(内側): <決まった版の node> keep-in-db.mjs has <DB> <スキル>、keep-in-db.mjs clear <元の DB> <写しの DB>
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -29,10 +29,10 @@ function inner(...args) {
 // DB のファイルと、まだ移していない書き込みの、中身の値。写してから入れ替えるまでに、ほかのアプリが書いたかを見る
 const stateOf = (db) => ['', '-wal'].map((end) => (fs.existsSync(db + end) ? crypto.createHash('sha256').update(fs.readFileSync(db + end)).digest('hex') : '')).join();
 
-// 用紙は写しを使い、残した用紙のフォルダには、途中の記録を書かない
+// 登録データは写しを使い、残した登録データのフォルダには、途中の記録を書かない
 async function add(db, forms, temp) {
   const { COMMAND, isForm, runKept } = await import('./register-db.mjs');
-  const work = fs.mkdtempSync(path.join(temp, '用紙-')); const config = path.join(temp, '設定.json');
+  const work = fs.mkdtempSync(path.join(temp, '登録データ-')); const config = path.join(temp, '設定.json');
   for (const f of fs.readdirSync(forms).filter(isForm)) fs.copyFileSync(path.join(forms, f), path.join(work, f));
   fs.writeFileSync(config, JSON.stringify({ db }));
   const r = await runKept(work, temp, COMMAND, { SKILL_FACTORY_CONFIG: config });
@@ -48,7 +48,7 @@ export async function keepInDb(name, forms) {
       const next = path.join(temp, '新'); fs.mkdirSync(next); const copy = path.join(next, path.basename(db));
       const had = inner('clear', db, copy).split('\n').filter(Boolean); const was = stateOf(db); const at = path.dirname(forms);
       const lost = had.filter((n) => !fs.existsSync(path.join(at, n)));
-      if (lost.length) throw new Error(`DB にあるスキルの用紙がないので、作り直せない。DB は変えていない: ${lost.join('、')}`);
+      if (lost.length) throw new Error(`DB にあるスキルの登録データがないので、作り直せない。DB は変えていない: ${lost.join('、')}`);
       for (const n of had) await add(copy, path.join(at, n), temp);
       if (stateOf(db) !== was) throw new Error('登録している間に、ほかのアプリが DB を変えた。DB は変えていない。もう一度実行する');
       for (const d of OURS) { fs.rmSync(path.join(home, d), { recursive: true, force: true }); if (fs.existsSync(path.join(next, d))) fs.renameSync(path.join(next, d), path.join(home, d)); }
@@ -68,7 +68,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === SELF) {
     const names = db.prepare('SELECT name FROM skill ORDER BY name').all().map((r) => r.name);
     db.prepare('VACUUM INTO ?').run(other);
     // この設計の表、ビュー、索引、トリガーの名前は、空の DB を作って読む
-    process.env.SKILL_EXTENSION = path.join(HOME_REPO, 'docs/design/skills/新しいskillファクトリー/試し/用紙の拡張.mjs');
+    process.env.SKILL_EXTENSION = path.join(HOME_REPO, 'docs/design/skills/新しいskillファクトリー/試し/登録データの拡張.mjs');
     const { openDb } = await import(pathToFileURL(path.join(HOME_REPO, 'docs/design/skills/スキルをDBで組み立てる設計/確かめ/lib.mjs')).href);
     const ours = openDb().prepare("SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").all();
     const copy = new DatabaseSync(other, { enableForeignKeyConstraints: false });

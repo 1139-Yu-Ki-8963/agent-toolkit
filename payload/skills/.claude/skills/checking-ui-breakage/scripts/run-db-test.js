@@ -119,8 +119,8 @@ function photos(tmp) {
   const r = runCommand(command, run.cwd);
   if (r.stdout) process.stdout.write(r.stdout);
   if (r.stderr) process.stderr.write(r.stderr);
-  // 写真を切り出すブラウザがないときは、テストの失敗でなく、道具がないとして、聞く step へ回す。
-  const lack = r.status === 0 ? null : /道具がない: .*/.exec((r.stdout || '') + '\n' + (r.stderr || ''));
+  // 写真を切り出すブラウザがないときは、テストの失敗でなく、パッケージがないとして、聞く step へ回す。
+  const lack = r.status === 0 ? null : /パッケージがない: .*/.exec((r.stdout || '') + '\n' + (r.stderr || ''));
   if (lack) return stop(lack[0], 'ユーザーが次にすること: step 1-2 へ進む(前提ツールを入れてよいかを 1 回だけ聞き、入れてから、この step を続ける)。', 127);
   const failed = judge('撮った結果', Number(Boolean(r.error)), r.status);
   if (failed) {

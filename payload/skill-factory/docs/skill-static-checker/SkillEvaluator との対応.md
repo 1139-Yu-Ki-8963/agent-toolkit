@@ -76,11 +76,11 @@
 | 本文とフォルダの項目 | スクリプトの説明書とテスト | 規約 skill-writing-rule の「スクリプト」規則 1 |
 | 本文とフォルダの項目 | 部品の版の固定 | `validators/hygiene.py` の Unpinned |
 | 本文とフォルダの項目 | スキルのフォルダが持つもの | `validators/schema.py` の unexpected_file |
-| 道具ごとの読み込みの項目 | 同じ名前のスキル | `harness/overlay.py` の duplicate_name と user copy、`harness/profiles/claude-code.yaml` の CC-PRECEDENCE と CC-USER-COPY |
+| AI エージェントごとの読み込みの項目 | 同じ名前のスキル | `harness/overlay.py` の duplicate_name と user copy、`harness/profiles/claude-code.yaml` の CC-PRECEDENCE と CC-USER-COPY |
 | 参考の数の値 | SKILL.md の行数 | `constants.py` の QUALITY_MAX_BODY_LINES |
 | 参考の数の値 | SKILL.md の推定トークン | `config/quality-default.yaml` の token_budget |
 | 参考の数の値 | SKILL.md の大きさ | `validators/schema.py` の manifest_size |
-| 参考の数の値 | SKILL.md の最も長い行の字数 | 道具ごとの読み込みの上限 |
+| 参考の数の値 | SKILL.md の最も長い行の字数 | AI エージェントごとの読み込みの上限 |
 | 参考の数の値 | description の字数 | `config/quality-default.yaml` の description_too_long |
 | 参考の数の値 | name の字数 | `validators/quality_score.py` の Skill name very short |
 

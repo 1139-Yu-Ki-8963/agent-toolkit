@@ -4,56 +4,345 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>skillの検証の案内</title>
-<style>
+<style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:#f7f8fa;color:#1d2330;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;background:var(--so-bg);color:var(--so-fg);font-family:var(--so-font);overflow:hidden}
 button{font-family:inherit;cursor:pointer}
-a{color:#0b5f8a}
-header{flex:none;display:flex;flex-wrap:wrap;column-gap:20px;row-gap:2px;align-items:baseline;padding:10px 16px;background:#fff;border-bottom:1px solid #d5d9e2}
-header h1{margin:0;font-size:18px}
-header .sub{font-size:13px;color:#434b5c}
-header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
+a{color:var(--so-accent)}
+header{flex:none;display:flex;flex-wrap:wrap;column-gap:20px;row-gap:2px;align-items:baseline;padding:10px 72px 10px 16px;background:var(--so-surface);border-bottom:1px solid var(--so-line-row)}
+header h1{margin:0;font-size:var(--so-text-h2)}
+header .sub{font-size:var(--so-text-caption);color:var(--so-sub)}
+header .about{flex-basis:100%;font-size:var(--so-text-caption);line-height:1.7;color:var(--so-sub)}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
 #stage.drag{cursor:grabbing}
 #world{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;align-items:center}
-.root{padding:9px 32px;background:#1d2330;color:#fff;border-radius:8px;font-size:14px;font-weight:700;white-space:nowrap}
-.stem{width:2px;height:22px;background:#9aa2b1}
+.root{padding:9px 32px;background:var(--so-fg);color:var(--so-surface);border-radius:8px;font-size:var(--so-text-menu);font-weight:700;white-space:nowrap}
+.stem{width:2px;height:22px;background:var(--so-line)}
 .cols{display:flex;align-items:flex-start}
 .col{position:relative;width:262px;margin:0 14px;padding-top:22px;display:flex;flex-direction:column;align-items:stretch}
-.col::before{content:"";position:absolute;top:0;left:-14px;right:-14px;height:2px;background:#9aa2b1}
+.col::before{content:"";position:absolute;top:0;left:-14px;right:-14px;height:2px;background:var(--so-line)}
 .col:first-child::before{left:50%}
 .col:last-child::before{right:50%}
 .col:only-child::before{display:none}
-.col::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:22px;background:#9aa2b1}
-.node{display:block;width:100%;margin:0;text-align:left;color:#1d2330;border:2px solid #56607a;border-radius:8px;background:#fff;padding:5px 9px}
-.node:focus-visible,.close:focus-visible{outline:3px solid #0b5f8a;outline-offset:2px}
-.chap{background:#e6e9f2;padding:8px 10px;min-height:96px}
-.chap .k{display:block;font-size:11px;line-height:1.5}
-.chap .n{display:block;font-size:14px;font-weight:700;line-height:1.45}
-.chap .w{display:block;font-size:12px;line-height:1.55;margin-top:2px}
+.col::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:22px;background:var(--so-line)}
+.node{display:block;width:100%;margin:0;text-align:left;color:var(--so-fg);border:2px solid var(--so-line);border-radius:8px;background:var(--so-surface);padding:5px 9px}
+.node:focus-visible,.close:focus-visible{outline:3px solid var(--so-accent);outline-offset:2px}
+.chap{background:var(--so-accent-soft);padding:8px 10px;min-height:96px}
+.chap .k{display:block;font-size:var(--so-text-caption);line-height:1.5}
+.chap .n{display:block;font-size:var(--so-text-menu);font-weight:700;line-height:1.45}
+.chap .w{display:block;font-size:var(--so-text-caption);line-height:1.55;margin-top:2px}
 .leaves{display:flex;flex-direction:column;gap:6px;padding-top:14px;position:relative}
-.leaves::before{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:14px;background:#9aa2b1}
+.leaves::before{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:14px;background:var(--so-line)}
 .leaves[hidden]{display:none}
-.leaf .k{display:block;font-size:11px;line-height:1.5}
-.leaf .n{display:block;font-size:12.5px;font-weight:700;line-height:1.45}
-.leaf.on{background:#fff3d6;border-color:#1d2330;box-shadow:0 0 0 2px #1d2330}
-#panel{position:absolute;right:14px;bottom:14px;width:500px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;background:#fff;border:2px solid #2f3b52;border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px rgba(20,30,50,.18);cursor:auto;user-select:text}
+.leaf .k{display:block;font-size:var(--so-text-caption);line-height:1.5}
+.leaf .n{display:block;font-size:var(--so-text-caption);font-weight:700;line-height:1.45}
+.leaf.on{background:var(--so-warn-bg);border-color:var(--so-fg);box-shadow:0 0 0 2px var(--so-fg)}
+#panel{position:absolute;right:14px;bottom:14px;width:500px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;background:var(--so-surface);border:2px solid var(--so-line);border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px rgba(20,30,50,.18);cursor:auto;user-select:text}
 #panel[hidden]{display:none}
-#panel .where{font-size:12px;color:#434b5c}
-#panel h2{margin:4px 0 10px;font-size:16px;line-height:1.5}
-#panel .hooks{margin:0 0 10px;padding:8px 10px;background:#eef1f6;border-radius:8px;font-size:13px;line-height:1.7}
+#panel .where{font-size:var(--so-text-caption);color:var(--so-sub)}
+#panel h2{margin:4px 0 10px;font-size:var(--so-text-h3);line-height:1.5}
+#panel .hooks{margin:0 0 10px;padding:8px 10px;background:var(--so-th);border-radius:8px;font-size:var(--so-text-caption);line-height:1.7}
 #panel .hooks b{display:block}
-#panel .li{font-size:13px;line-height:1.75;margin:0 0 6px}
-#panel .li .lb{font-weight:700;color:#0b6e69}
-#panel p{font-size:13px;line-height:1.75;margin:0 0 6px}
-#panel pre{font-size:12px;line-height:1.6;background:#eef1f6;border-radius:8px;padding:8px 10px;overflow:auto}
+#panel .li{font-size:var(--so-text-caption);line-height:1.75;margin:0 0 6px}
+#panel .li .lb{font-weight:700;color:var(--so-accent)}
+#panel p{font-size:var(--so-text-caption);line-height:1.75;margin:0 0 6px}
+#panel pre{font-size:var(--so-text-caption);line-height:1.6;background:var(--so-th);border-radius:8px;padding:8px 10px;overflow:auto}
 #panel .tw{overflow-x:auto;margin:0 0 8px}
-#panel table{border-collapse:collapse;font-size:12.5px;line-height:1.6}
-#panel th,#panel td{border-bottom:1px solid #d5d9e2;padding:4px 8px;text-align:left;vertical-align:top}
-#panel th{background:#eef1f6}
-.close{display:block;margin:6px 0 0 auto;border:0;background:transparent;padding:6px 0;font-size:13px;color:#1d2330;text-decoration:underline;text-underline-offset:5px}
+#panel table{border-collapse:collapse;font-size:var(--so-text-caption);line-height:1.6}
+#panel th,#panel td{border-bottom:1px solid var(--so-line-row);padding:4px 8px;text-align:left;vertical-align:top}
+#panel th{background:var(--so-th)}
+.close{display:block;margin:6px 0 0 auto;border:0;background:transparent;padding:6px 0;font-size:var(--so-text-caption);color:var(--so-fg);text-decoration:underline;text-underline-offset:5px}
 </style>
+<script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
 </head>
 <body>
 <header>
@@ -65,7 +354,7 @@ header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
 </header>
 <main id="stage">
 <div id="world"></div>
-<section id="panel" aria-live="polite" hidden></section>
+<section id="panel" tabindex="-1" aria-label="規則の中身" hidden></section>
 </main>
 <script type="application/json" id="data">{"title":"skillの検証","chapters":[{"no":1,"name":"検証の計画","when":"AI が、流す前に、何をどう確かめるかを決めるとき。","rules":[{"no":"1-1","title":"コピーしたskillの置き場","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証を行う際は、検証用にskillをコピーして、プロジェクトの `.claude/skills/` へ置く。これを「コピーしたskill」、コピーの元を「元のskill」と呼ぶ。"},{"t":"li","depth":0,"label":"","text":"検証の中で流すのも直すのも、コピーしたskillとする。元のskillは、検証の間、読むだけとする。"},{"t":"li","depth":0,"label":"","text":"プロジェクトの `.claude/skills/` に、元のskillと同じ名前のskillが既にあるときは、AI は、置く前に、置き方をユーザーに聞く。"},{"t":"li","depth":0,"label":"","text":"検証を終えたら、AI は、コピーしたskillをプロジェクトから消し、置く前の `.claude/skills/` の形に戻す。"}],"hooks":[]},{"no":"1-2","title":"検証の記録の置き場","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証計画.md、流した回の会話の記録の写し、流した回の出力の写し、採点の記録、検証の報告は、プロジェクトの外の検証用のフォルダ 1 つに置く。"}],"hooks":[]},{"no":"1-3","title":"skillの前提条件と責務","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"AI は、流す前に、skillごとに、次の 2 つを検証計画.md に書く。"},{"t":"li","depth":1,"label":"前提条件","text":"利用者がskillを使う前に用意しておくもの"},{"t":"li","depth":1,"label":"責務","text":"skillが自分で調べて決めるもの(入力のファイルを探す、題材から決まりを取り出す、など)"},{"t":"li","depth":0,"label":"","text":"依頼の文と期待値は、この 2 つから決める。"}],"hooks":[]},{"no":"1-4","title":"検証計画.md の書き方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、初めて流す前に、検証用のフォルダに `検証計画.md` を書く。書く前に、この規約集と同じフォルダの `template/verification-plan-template/verification-plan-template.md`(検証計画の雛形)を全文読み、雛形の章と欄の形で書く。"},{"t":"li","depth":0,"label":"","text":"検証計画.md は、雛形の章のすべてを持つ。段階は、題材の範囲を最小の単位(1 画面、1 ファイル、1 文書)から広げる順に並べる。"},{"t":"li","depth":0,"label":"","text":"AI は、ある段階のすべての合否の条件が合格してから、次の段階を流す。"},{"t":"li","depth":0,"label":"","text":"AI は、流したあとに計画を直すときは、前の値を残し、雛形の章「計画の直しの記録」に、直した欄と前の値と後の値と理由を追記する。"}],"hooks":[]},{"no":"1-5","title":"期待値と合否の条件の決め方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"合否の条件は、機械で決まる条件(ファイルの有無、件数、値の一致、終了コード)と、AI の判断で決まる条件に分ける。"},{"t":"li","depth":0,"label":"","text":"AI の判断で決まる条件は、「はい」「いいえ」「決まらない」で答える問いとし、同じ入力で流す回数と、合格に要る「はい」の回数を持つ。"},{"t":"li","depth":0,"label":"","text":"どの段階も、「skillが Skill のツールで呼ばれた」を、機械で決まる条件として持つ。"}],"hooks":[]},{"no":"1-6","title":"確かめる順と、つながったskill","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"確かめる順は、前提が少なく簡単なskillからとする。"},{"t":"li","depth":0,"label":"","text":"前のskillの出力を次のskillが受け取るときは、AI は、前のskillの出力を、用意した入力のファイルに替えて、skillを 1 本ずつ確かめる。後ろのskillは、用意した入力で先に確かめてよい。"},{"t":"li","depth":0,"label":"","text":"前後の関係のないskillも、検証計画.md の段階の表の順に、1 つずつ確かめる。"},{"t":"li","depth":0,"label":"","text":"AI は、すべてのskillが 1 本ずつ合格したあとに、つながったskillを通しで 1 回流し、つなぎ目で前のskillの出力が読まれたかを確かめる。"}],"hooks":[]},{"no":"1-7","title":"依頼の文と回答の文の決め方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"依頼の文は、利用者がskillを使う前から知っていること(プロジェクトの場所と、欲しい成果物)で書く。skillの責務にあるもの(入力のファイルの場所など)は、skillに探させる。"},{"t":"li","depth":0,"label":"","text":"回答の文は、skillが利用者に聞いたときに、利用者が答える文とする。"},{"t":"li","depth":0,"label":"当たる例","text":"「このプロジェクトの画面の一覧を作って」(プロジェクトと、欲しい成果物だけを持つ)。"},{"t":"li","depth":0,"label":"当たらない例","text":"「\u003c題材のフォルダ>/仕様書/画面定義.md から画面の一覧を作って」(どの文書を読むかは、skillが自分で決める責務である)。"}],"hooks":[]}]},{"no":2,"name":"流し方","when":"AI が、コピーしたskillを流し、結果を採点するとき。","rules":[{"no":"2-1","title":"検証の手順を持つスキル","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"流す、写す、採点する、直す、報告する手順と順は、検証を進めるスキルが持つ。この規約集は、誰が何を受け持つかと、守る決まりを持つ。"}],"hooks":[]},{"no":"2-2","title":"検証役と流す役の受け持ち","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証の依頼を受けたセッションの AI(検証役)は、準備、採点、直し、報告のすべてを受け持つ。検証役の作業を、ほかのセッションに任せない。"},{"t":"li","depth":0,"label":"","text":"検証役は、段階の 1 回ごとに、サブエージェントを起動するツールで流す役を新しく立てる。流す役は、検証役の作業フォルダ(題材のフォルダ)の `.claude/skills/` のskillを、Skill のツールで呼ぶ。"},{"t":"li","depth":0,"label":"","text":"AI の判断で決まる条件は、流す役と会話の記録を共有しない判定者のサブエージェントが判定する。"}],"hooks":[]},{"no":"2-3","title":"使う人に頼まないこと","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証を始めたあとに検証役がユーザーに出すのは、作業の開始をユーザーに伝える宣言、回ごとの結果、元のskillを直すプロンプト、片付けで消せずに残ったものの表示、中止の表示、完了の報告だけとする。検証役は、ユーザーに操作と返事を頼まない。"},{"t":"li","depth":0,"label":"","text":"検証役は、流す前に、自分の作業フォルダが検証計画.md の題材であることを確かめる。違うときは、流さずに中止する。"}],"hooks":[]},{"no":"2-4","title":"流す前の題材の戻し方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、毎回の流しの前に、題材を初めの状態に戻し、題材のファイルのパスと中身のハッシュの一覧が、初めの状態の一覧と一致することをコマンドで確かめてから流す。"},{"t":"li","depth":0,"label":"","text":"AI は、流した回が終わるたびに、題材を戻す前に、skillが書いたファイルを、検証用のフォルダに写して残す。"}],"hooks":[]},{"no":"2-5","title":"流す役への渡し方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証役が流す役に渡す文は、検証計画.md の依頼の文と回答の文だけとする。期待値、合否の条件、skillの名前と手順の説明は渡さない。"},{"t":"li","depth":0,"label":"","text":"表にない質問で、検証計画.md から答えが決まるものは、検証役が章「依頼の文と回答の文」の表に回答の行を追加してから答える。skillの動きに要る決まりは、skillの中に持たせる。"}],"hooks":[]},{"no":"2-6","title":"1 回の流しで、最後まで通す","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"1 回の流しは、題材を段階の範囲に絞ったうえで、skillを最後の step まで通す。途中で外れても、先へ進めるところまで流し、その回の外れを全部集める。"},{"t":"li","depth":0,"label":"","text":"小さくするのは題材の範囲とし、skillの手順は毎回最後まで通す。"}],"hooks":[]},{"no":"2-7","title":"採点の材料と仕方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、流す役の会話の記録と、skillが書いたファイルを材料に採点する。"},{"t":"li","depth":0,"label":"","text":"機械で決まる条件は、コマンドかスクリプトで採点する。AI の判断で決まる条件は、互いの結果を知らない判定者のサブエージェント 2 人以上の多数で決め、割れたときだけ判定者を 1 人追加する。"},{"t":"li","depth":0,"label":"","text":"採点の記録は、条件ごとに、合否と根拠(コマンドと出力、またはファイルのパスと行と引用)を持つ。"}],"hooks":[]},{"no":"2-8","title":"skillの手順と違う動きの一覧","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"採点では、成果物とあわせて、会話の記録から、skillの手順と違う動き(飛ばした step、順の入れ替え、手順にない操作、自前のスクリプト、大きな指示文をパスで渡すなどの代わりの渡し方)を一覧にし、採点の記録に書く。"},{"t":"li","depth":0,"label":"","text":"手順と違う動きが外れにつながったときは、その動きを、skillの直す箇所として、規約「外れたときの立て直し」に回す。"}],"hooks":[]}]},{"no":3,"name":"外れたときの立て直し","when":"採点で期待値と違っていた結果があり、AI が原因を決めて直すとき。","rules":[{"no":"3-1","title":"原因の調査","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"検証の結果が期待値と違っていた場合、AI は、外れの 1 件ごとに、原因を、skill、skillを作る場所の決まり(規約、雛形)、題材、検証の準備、期待値のどれか 1 つに決め、根拠を採点の記録に書く。"},{"t":"li","depth":0,"label":"","text":"同じ入力で流した 2 回の出力の数か中身が違うときは、AI は、2 回の出力を比べ、違いが出た step を突き止めて、原因の根拠に書く。"}],"hooks":[]},{"no":"3-2","title":"直す時期と単位","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、その回の外れを全部集め、原因を決めてから、原因ごとにまとめて 1 回で直す。"}],"hooks":[]},{"no":"3-3","title":"直す先","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"原因ごとに、直す先を次のとおりとする。"},{"t":"li","depth":1,"label":"skill","text":"コピーしたskill"},{"t":"li","depth":1,"label":"skillを作る場所の決まり","text":"元のskillへの修正のプロンプトに、決まりの直しの案として書く"},{"t":"li","depth":1,"label":"","text":"題材、検証の準備、期待値: 題材の範囲、検証の準備、検証計画.md"},{"t":"li","depth":0,"label":"","text":"skillの動きに要る決まりは、流す役への文でなく、skillに入れる。"}],"hooks":[]},{"no":"3-4","title":"skillの直しの形","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"skillを修正する場合、AI は、原因のstepだけでなく、skill全体を見直して修正方針を検討する。同じ原因の箇所をskill全体から探し、すべてに同じ直し方を当てる。"},{"t":"li","depth":0,"label":"","text":"直しは、外れの元の動作を置き換える形とする。値はスクリプトで作り、判断は「はい」「いいえ」「決まらない」の問いにし、結果はスクリプトで確かめる。"},{"t":"li","depth":0,"label":"","text":"AI は、直す前に、元の動作のどこを何に置き換えるかを、修正方針として採点の記録に書く。"}],"hooks":[]},{"no":"3-5","title":"直したあとの確かめと、流し直す範囲","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、直したあと、流し直す前に、次の 3 つを行う。"},{"t":"li","depth":1,"label":"","text":"直したskillが、skillを作る場所の規約に合うかを、判定者 2 人以上に照合させる。"},{"t":"li","depth":1,"label":"","text":"直しを、残しておいた前の回の出力に当て直し、前の回の外れが直り、前回の合格が合格のままかを確かめる。"},{"t":"li","depth":1,"label":"","text":"直した箇所を確かめられる最も小さい範囲(スクリプトのテスト 1 本、最小の単位 1 つ)で流し、合格してから大きな段階を流す。"},{"t":"li","depth":0,"label":"","text":"流し直すのは、直しに関係する段階と条件とする。前の回で合格し、直しに関係しない段階は、前の回の結果を使う。"}],"hooks":[]}]},{"no":4,"name":"見せ方と引き渡し","when":"AI が、検証の途中と終わりに、結果をユーザーに見せ、直しを元のskillに引き渡すとき。","rules":[{"no":"4-1","title":"途中の状況の見せ方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、流した回ごとに、その時点の結果を先にユーザーに出す。中身は、どの段階を、どの範囲で流し、何が外れ、次に何をするかとする。"}],"hooks":[]},{"no":"4-2","title":"進め方の判断","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"直すか、流し直すかは、検証計画.md の止める条件に沿って AI が決め、止める条件に当たるまで進める。止める条件に当たったときは、そこまでの結果を検証の報告に書いて、ユーザーに見せる。"}],"hooks":[]},{"no":"4-3","title":"元のskillを修正するプロンプト","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証の中で直したskillがすべての段階に合格した場合(通しの段階で直したときは、通しの合格の後)、AI は、検証を終えるときに 1 回で、そのskillごとにコピーしたskillと元のskillの差分をコマンドで確かめ、元のskillを修正するプロンプトをチャットに出す。"},{"t":"li","depth":0,"label":"","text":"プロンプトは、受け取る側が検証の記録も案件も知らない前提で、直す箇所ごとに、ファイル、前の文、後の文、直す理由を文の中に書く。案件の情報とパスは書かず、例は架空の値で書く。原因がskillを作る場所の決まりの件は、決まりの直しの案として別に書く。"}],"hooks":[]},{"no":"4-4","title":"検証の報告","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証の報告は、それだけで開ける HTML のファイル 1 本とし、結論(合否と、止まったときは止まった段階)、段階ごとの合否と根拠、外れの原因と直した箇所、流した回数を持つ。"}],"hooks":[]}]}]}</script>
 <script>
@@ -77,7 +366,7 @@ header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
   function apply() { world.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.s + ")"; }
   function fit() {
     var w = world.offsetWidth, h = world.offsetHeight, sw = stage.clientWidth, sh = stage.clientHeight;
-    var s = Math.max(0.3, Math.min(1.15, (sw - 24) / w, (sh - 20) / h));
+    var s = Math.max(0.8, Math.min(1.15, (sw - 24) / w, (sh - 20) / h));
     view = { s: s, x: w * s > sw - 24 ? 12 : (sw - w * s) / 2, y: 10 };
     apply();
   }
@@ -115,7 +404,7 @@ header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
     }
     blocks(panel, r.blocks);
     var x = el("button", "close", "閉じる"); x.type = "button"; x.addEventListener("click", close); panel.appendChild(x);
-    panel.hidden = false; panel.scrollTop = 0;
+    panel.hidden = false; panel.scrollTop = 0; panel.focus();
   }
   world.appendChild(el("div", "root", D.title));
   world.appendChild(el("div", "stem"));

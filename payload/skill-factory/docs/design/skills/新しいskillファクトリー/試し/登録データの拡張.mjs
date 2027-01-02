@@ -1,4 +1,4 @@
-// 目的: 設計担当の登録の道具に、記入用紙の分を足す。設計担当の 試し/拡張.mjs が、環境変数 SKILL_EXTENSION の指すこのファイルを読む
+// 目的: 設計担当の登録のコマンドに、登録データの JSON ファイルの分を足す。設計担当の 試し/拡張.mjs が、環境変数 SKILL_EXTENSION の指すこのファイルを読む
 // このファイルの先頭では、設計担当の部品を読み込まない(読み込みが輪になる)。部品は load() の中で読む
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 
@@ -23,17 +23,17 @@ function breakArgs(db, skill, thing, { dir, cols, sample }) {
 }
 
 export default {
-  name: '記入用紙',
+  name: '登録データ',
   sql: [path.join(HERE, '受け渡し.sql')],
   saved: { file: '受け渡し.jsonl', tables: ['sf_form_skill', 'sf_e2e_input', 'sf_e2e_sample', 'sf_value_flow', 'sf_judge_over', 'sf_col_quote'] },
   load: async () => {
-    const { SKILLS, fillForms, main } = await import('./用紙.mjs'); const { runE2e } = await import('./通し.mjs'); const { main: fix } = await import('./直し.mjs');
+    const { SKILLS, fillForms, main } = await import('./登録データ.mjs'); const { runE2e } = await import('./通し.mjs'); const { main: fix } = await import('./直し.mjs');
     const { designUrl, common33 } = await import('./設計.mjs'); const { shownText } = await import(designUrl('試し/画面の文.mjs')); const shared = path.join(HERE, '..', '使うときの確かめ'); let texts;
     const read = () => [...fs.readdirSync(shared, { recursive: true }).filter((f) => /\.(mjs|js|sql)$/.test(f) && !f.split(path.sep).includes('tests')).map((f) => [path.basename(f), fs.readFileSync(path.join(shared, f))]), ...common33.readCommon(SKILLS)];
     return {
       given: () => (texts ??= new Set(read().map(([f, body]) => shownText(f, body).join('\n\n')).filter(Boolean))),
-      ops: { '記入用紙を当てる': fillForms },
-      commands: { '用紙': main, '直し': fix },
+      ops: { '登録データを当てる': fillForms },
+      commands: { '登録データ': main, '直し': fix },
       facts: (db, skill, hash) => { if (db.prepare('SELECT 1 FROM sf_form_skill WHERE skill = ?').get(skill)) runE2e(db, skill, hash); },
       blockers: (db, skill, hash) => [...db.prepare('SELECT why FROM sf_use_bad WHERE skill = ?').all(skill).map((r) => `外れ | 使う値 | ${r.why}`), ...db.prepare('SELECT why FROM sf_e2e_bad WHERE skill = ? AND content_hash = ?').all(skill, hash).map((r) => `外れ | 通しの実行 | ${r.why}`),
         ...db.prepare("SELECT hit FROM scan_hit WHERE skill = ? AND content_hash = ? AND tool = 'textlint'").all(skill, hash).map((r) => `外れ | 文の指摘 | ${r.hit}`)],

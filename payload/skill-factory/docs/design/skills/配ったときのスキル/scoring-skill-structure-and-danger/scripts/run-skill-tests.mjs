@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 調べるスキルに付いているテスト(*.test.mjs、*.test.js、tests フォルダの下の test-*.mjs)を全部流し、終了コード 0、実行 1 件以上、飛ばし 0 件のときだけ合格とする。
 // 引数: <調べるスキルのフォルダ> [--out <結果の JSON のパス>]
-// 読むもの: そのフォルダの scripts/ の下のテスト、環境変数 SKILL_DATA_CHECK_TOOLS(ないときは、そのスキルの .tools、次に同じ置き場のほかのスキルの .tools のうち Ajv を持つもの)、テストが環境変数で受け取る道具の置き場の一覧(../../../テストの道具の置き場.local.json か、環境変数 TEST_TOOLS_LIST のファイル。ないときは渡さない)
+// 読むもの: そのフォルダの scripts/ の下のテスト、環境変数 SKILL_DATA_CHECK_TOOLS(ないときは、そのスキルの .tools、次に同じ置き場のほかのスキルの .tools のうち Ajv を持つもの)、テストが環境変数で受け取るツールの置き場の一覧(../../../テストで使うツールの置き場.local.json か、環境変数 TEST_TOOLS_LIST のファイル。ないときは渡さない)
 // 書くもの: --out のファイル(ないときは標準出力)。テストが書くものは、テストが決める
 // 終了コード: 0 は合格。1 は不合格。2 は引数の誤りか、書けない
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
@@ -18,8 +18,8 @@ const files = walk(join(root, "scripts")).filter((p) => /(\.test\.m?js|[\\/]test
 const hasAjv = (t) => ["ajv", "ajv-formats", "ajv-keywords"].every((m) => existsSync(join(t, "node_modules", m)));
 const near = () => [join(root, ".tools"), ...readdirSync(dirname(root)).sort().map((n) => join(dirname(root), n, ".tools"))].find(hasAjv);
 const tools = process.env.SKILL_DATA_CHECK_TOOLS || near();
-// ブラウザや lint の道具の置き場は PC ごとに違うので、公開しない一覧から読む。環境変数に値があるときは、その値を使う。
-const LIST = process.env.TEST_TOOLS_LIST || fileURLToPath(new URL("../../../テストの道具の置き場.local.json", import.meta.url));
+// ブラウザや lint のツールの置き場は PC ごとに違うので、公開しない一覧から読む。環境変数に値があるときは、その値を使う。
+const LIST = process.env.TEST_TOOLS_LIST || fileURLToPath(new URL("../../../テストで使うツールの置き場.local.json", import.meta.url));
 const places = Object.fromEntries(Object.entries(existsSync(LIST) ? JSON.parse(readFileSync(LIST, "utf8")) : {}).map(([k, p]) => [k, p.replace(/^~(?=\/)/, homedir())]).filter(([k, p]) => !process.env[k] && existsSync(p)));
 // 呼び出し元が node --test の中でも、数を読めるように、子のテストの印を外す。
 const env = { ...process.env, ...places, ...(tools ? { SKILL_DATA_CHECK_TOOLS: tools } : {}) };

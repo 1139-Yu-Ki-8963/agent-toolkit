@@ -21,7 +21,7 @@ const rules = (name) => path.join(SKILL, 'scripts', '決まり', `まとめ.sql/
 
 const shape = (名) => judgeSync({ rules: rules('書いた JSON の形'), inputs: { 名: { 値: 名 }, 道: { 値: 'a.json' }, 次: { 値: '書き直す' }, 中身: { 中身: {} } } }).問題[0];
 
-test('書いた JSON の形: 形のファイルを読めないときは、道具の不足ではないので 1', () => {
+test('書いた JSON の形: 形のファイルを読めないときは、前提ツールの不足ではないので 1', () => {
   const p = shape('ない形');
   assert.equal(p.終了, 1, JSON.stringify(p));
   assert.doesNotMatch(p.直し方, /step 1-2/);

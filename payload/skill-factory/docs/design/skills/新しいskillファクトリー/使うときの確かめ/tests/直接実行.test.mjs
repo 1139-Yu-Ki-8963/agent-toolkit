@@ -14,7 +14,7 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tm
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const empty = path.join(tmp, '空');
 fs.mkdirSync(empty);
-for (const mode of [[], ['道具'], ['形'], ['つながり']]) {
+for (const mode of [[], ['前提ツール'], ['形'], ['つながり']]) {
   const name = '確かめる.mjs';
   test(`${name} ${mode.join('')} は、シンボリックリンク越しに実行しても動く`, () => {
     const link = path.join(tmp, `${mode.join('')}${name}`);

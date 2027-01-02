@@ -53,8 +53,8 @@ export function makeStage() {
   const rule = (...args) => call('shared/書き出す', [...args, `一時:=${path.join(root, 'tmp')}`, `ツール:=${path.join(root, 'skill', '.tools')}`]);
   return {
     root, put, call,
-    // 道具を動かす決まり(決まり/まとめ.sql/分ける.sql、決まり/まとめ.sql/試験する.sql、決まり/まとめ.sql/書いたあと.sql)
-    run: (action) => rule(`決まり/まとめ.sql/${action}.sql`, '--事実', '道具を動かす.mjs', `動作:=${action}`),
+    // パッケージを動かす決まり(決まり/まとめ.sql/分ける.sql、決まり/まとめ.sql/試験する.sql、決まり/まとめ.sql/書いたあと.sql)
+    run: (action) => rule(`決まり/まとめ.sql/${action}.sql`, '--事実', '形態素解析と検査を動かす.mjs', `動作:=${action}`),
     current: () => rule('決まり/まとめ.sql/read-current.sql'),
     confirm: () => rule('決まり/まとめ.sql/compose-confirmation.sql'),
     propose: () => rule('決まり/まとめ.sql/案.sql'),

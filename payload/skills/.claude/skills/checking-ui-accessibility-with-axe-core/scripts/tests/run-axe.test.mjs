@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: run-axe.mjs が、違反を持つ見本の HTML を chromium で開いて axe-core を実行し、違反と要確認を raw.json に書き、開けない画面があるときは終了コード 6、引数か入力の誤りは 2、サンドボックスが起動を止めたときは 5、道具がないときは 7 になるかを確かめる
+// 目的: run-axe.mjs が、違反を持つ見本の HTML を chromium で開いて axe-core を実行し、違反と要確認を raw.json に書き、開けない画面があるときは終了コード 6、引数か入力の誤りは 2、サンドボックスが起動を止めたときは 5、前提ツールがないときは 7 になるかを確かめる
 // 引数: なし
 // 読むもの: ./violations-sample/index.html、../run-axe.mjs、../decide-inputs.mjs、../../.tools/node_modules の playwright と chromium。これらが読む references/ と assets/ の形のファイルと部品を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -19,9 +19,9 @@ const skill = path.join(here, '..', '..');
 const decide = path.join(here, '..', 'decide-inputs.mjs');
 const runAxe = path.join(here, '..', 'run-axe.mjs');
 
-// ブラウザを起動できるかを先に確かめ、できないときは理由を付けて飛ばす(道具がない環境と、サンドボックスがブラウザを止める環境のため)
+// ブラウザを起動できるかを先に確かめ、できないときは理由を付けて飛ばす(前提ツールがない環境と、サンドボックスがブラウザを止める環境のため)
 const probe = spawnSync(process.execPath, ['-e', `const {chromium}=require(${JSON.stringify(path.join(skill, '.tools', 'node_modules', 'playwright'))});chromium.launch().then(b=>b.close()).then(()=>process.exit(0),()=>process.exit(1))`], { encoding: 'utf8', timeout: 60000 });
-const SKIP = probe.status === 0 ? false : 'ブラウザを起動できない(道具(.tools/)がないか、サンドボックスがブラウザを止めている)';
+const SKIP = probe.status === 0 ? false : 'ブラウザを起動できない(パッケージ(.tools/)がないか、サンドボックスがブラウザを止めている)';
 
 function prepare(tmp, urls, more = []) {
   const args = ['--tmp', tmp, '--out', path.join(tmp, 'out'), ...more];

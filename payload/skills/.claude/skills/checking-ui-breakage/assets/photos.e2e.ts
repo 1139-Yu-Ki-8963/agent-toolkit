@@ -22,7 +22,7 @@ test('直すところに赤い枠を重ねて撮る', { session: SESSION }, asyn
   let C: any = null;
   let shots: Record<string, { path: string; w: number; h: number }> = {};
   // 切り出す場所が画面の右の外か下の外にあるときは、画面の幅を変えずにスクロールしてから撮り、スクロールした分だけ切り出す場所をずらす。
-  // E2E の道具の引数に undefined を入れない。
+  // E2E のパッケージの引数に undefined を入れない。
   const page = {
     evaluate: (fn: any, arg?: any) => (arg === undefined ? browser.evaluate(fn) : browser.evaluate(fn, arg)),
     screenshot: async (o: any) => {

@@ -1,6 +1,6 @@
 // 目的: スキルが要る物の 1 つずつについて、その物がない状態で、本文の「前提ツールがあるかを探す」コマンドを本当に動かし、入れてよいかを聞く step へ進んだ記録を、表 need_run に書く(決まりは ../止まる形.sql の 4)。
-// 読むもの: DB(スキルの中身、行き先、質問)。書くもの: 表 need_run の行、一時フォルダ(終わりに消す)。道具は入れない
-// node がないときは、道具を調べるコマンド(node で動く)が動かないので、同じ step の、それより前の行「`node --version` を実行し、…章「聞いて入れる」を…行う」(表 need_ask_text の行と 1 字も違わない行)のコマンドを動かし、共通/references/前提ツールの入れ方.md の質問の行を付ける
+// 読むもの: DB(スキルの中身、行き先、質問)。書くもの: 表 need_run の行、一時フォルダ(終わりに消す)。ツールは入れない
+// node がないときは、ツールを調べるコマンド(node で動く)が動かないので、同じ step の、それより前の行「`node --version` を実行し、…章「聞いて入れる」を…行う」(表 need_ask_text の行と 1 字も違わない行)のコマンドを動かし、共通/references/前提ツールの入れ方.md の質問の行を付ける
 // 記録が入らないとき(聞かずに止まる、ほかの所へ進む)は、行を書かない。版の登録は、トリガー skill_version_need_run が止める
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 import { COMMON_DIR, buildCommonFiles, buildSkillFiles, q, skillPlace, writeSkillFile } from '../確かめ/lib.mjs';
@@ -18,12 +18,12 @@ export function runNeeds(db, skill, items) {
   try {
     const dir = path.join(tmp, 'skills', skillPlace(db, skill).name); for (const [p, body] of buildSkillFiles(db, skill)) if (p !== 'guide.html') writeSkillFile(path.join(dir, p), p, body);
     for (const [p, body] of buildCommonFiles(db)) writeSkillFile(path.join(tmp, 'skills', COMMON_DIR, p), p, body);
-    // 聞く step へ、終了コードで進む step と、その step の、道具を調べるコマンド
+    // 聞く step へ、終了コードで進む step と、その step の、ツールを調べるコマンド
     const from = q(db, "SELECT DISTINCT r.step_key, a.step_key AS ask FROM step_route_all r JOIN need_ask a ON a.skill = r.skill AND a.step_key = r.target_step_key WHERE r.skill = ? AND r.cond = '終了コード' AND r.target = 'step'", skill);
-    const cmds = from.flatMap((f) => q(db, 'SELECT text FROM step_line_all WHERE skill = ? AND step_key = ? AND text IS NOT NULL ORDER BY seq', skill, f.step_key).flatMap((l) => [...l.text.matchAll(/`([^`]*確かめる\.mjs" 道具 [^`]*)`/g)].map((m) => ({ ...f, cmd: m[1].replaceAll("<SKILL.md があるフォルダ>", dir) }))));
-    if (!cmds.length) return items.map((item) => ({ item, why: '聞く step へ進む step に、道具を調べるコマンドがない' })); const c = cmds[0]; const done = new Map();
-    // 道具を調べるコマンドより前に、その物を見て、聞いて入れる章へ進む行。質問は、書き出したファイルの中の行を読む
-    const guide = path.join(tmp, 'skills', COMMON_DIR, 'references', '前提ツールの入れ方.md'); const first = q(db, "SELECT l.text FROM step_line_all l JOIN need_ask_text f ON f.text = l.text WHERE l.skill = ? AND l.step_key = ? AND l.text GLOB '`* --version`*' AND l.seq < (SELECT min(m.seq) FROM step_line_all m WHERE m.skill = l.skill AND m.step_key = l.step_key AND instr(m.text, '確かめる.mjs\" 道具 ') > 0)", skill, c.step_key).map((l) => l.text);
+    const cmds = from.flatMap((f) => q(db, 'SELECT text FROM step_line_all WHERE skill = ? AND step_key = ? AND text IS NOT NULL ORDER BY seq', skill, f.step_key).flatMap((l) => [...l.text.matchAll(/`([^`]*確かめる\.mjs" 前提ツール [^`]*)`/g)].map((m) => ({ ...f, cmd: m[1].replaceAll("<SKILL.md があるフォルダ>", dir) }))));
+    if (!cmds.length) return items.map((item) => ({ item, why: '聞く step へ進む step に、ツールを調べるコマンドがない' })); const c = cmds[0]; const done = new Map();
+    // ツールを調べるコマンドより前に、その物を見て、聞いて入れる章へ進む行。質問は、書き出したファイルの中の行を読む
+    const guide = path.join(tmp, 'skills', COMMON_DIR, 'references', '前提ツールの入れ方.md'); const first = q(db, "SELECT l.text FROM step_line_all l JOIN need_ask_text f ON f.text = l.text WHERE l.skill = ? AND l.step_key = ? AND l.text GLOB '`* --version`*' AND l.seq < (SELECT min(m.seq) FROM step_line_all m WHERE m.skill = l.skill AND m.step_key = l.step_key AND instr(m.text, '確かめる.mjs\" 前提ツール ') > 0)", skill, c.step_key).map((l) => l.text);
     const asked = q(db, "SELECT text FROM need_ask_text WHERE text GLOB '質問: *'").map((r) => r.text).find((t) => fs.existsSync(guide) && fs.readFileSync(guide, 'utf8').split('\n').some((l) => l.trim() === t));
     const question = q(db, 'SELECT text FROM step_question_all WHERE skill = ? AND step_key = ?', skill, c.ask)[0].text;
     for (const item of items) {

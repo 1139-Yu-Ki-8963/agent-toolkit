@@ -1,5 +1,5 @@
 // 目的: 版を登録する流れと、スキルの検査(安全性、品質)の部品。スキルを作る AI が、入口(登録する.mjs)から動かす。
-//   - 規約違反を止めるDB制約: 版を登録するときに、DB の制約とトリガーが、規約に合わない中身の登録を止める。ツール(textlint、コマンドの決まりの検査、文を単語に分ける検査、品質の検査の部品の、動かさずに決まる条件、リンクを開く道具)は、結果を、表 scan_run、scan_hit、url_check に書くだけで、登録を止めない。スキルのスクリプトは、動かさない。マークは、付けない。
+//   - 規約違反を止めるDB制約: 版を登録するときに、DB の制約とトリガーが、規約に合わない中身の登録を止める。ツール(textlint、コマンドの決まりの検査、文を単語に分ける検査、品質の検査の部品の、動かさずに決まる条件、リンクを開くコマンド)は、結果を、表 scan_run、scan_hit、url_check に書くだけで、登録を止めない。スキルのスクリプトは、動かさない。マークは、付けない。
 //   - スキルの検査(安全性、品質): 登録した版の中身に、スクリプトを動かす条件と、AI が指摘を出す条件を当てて、結果を、表 sf_check と sf_check_item に入れる。条件が 1 つでも外れたら、不合格で、マークは付かない。
 //   どの条件を、どこが見るかは、表 must_check の 1 行(列 place と how)が持つ。1 つの条件は、1 か所だけが見る。
 // 読むもの: 置き場。環境変数 QUALITY_CHECK_PART(品質の検査の部品の場所。なければ、このフォルダの物)、GUIDE_GENERATOR、SKILL_OUTPUT_CSS、SKILL_DATA_CHECK_TOOLS、TEST_TOOLS_LIST、LYCHEE_BIN、CURL_BIN
@@ -17,7 +17,7 @@ import { RECORD_TABLES, TEST_PLAN_TABLES } from '../確かめ/保存用.mjs';
 import { OUT, Stop, blockers, draft, edit, open, record, stop, writeFacts, writeScans } from './置き場.mjs';
 
 export const DRAFT = '下書き'; const HASH_FILE = '.中身の値'; const PROSE_FILE = '.DB の文.jsonl'; export const VIEWS = ['安全', '要らない文', '見た目'];
-// 判定できない(道具がない、実行できない)ときに投げる。結果は、登録しない
+// 判定できない(ツールがない、実行できない)ときに投げる。結果は、登録しない
 export class Undecided extends Error {}
 // 隣のスキルのフォルダが並ぶ所(同じ置き場の中)
 const nearOf = (home, db, skill) => path.dirname(path.join(home, OUT, skillDir(db, skill)));
@@ -27,7 +27,7 @@ const tools = () => process.env.SKILL_DATA_CHECK_TOOLS ?? '/run/current-system/s
 // 品質の検査の部品(16 個の条件を持つ 1 つのモジュール)。動かさずに決まる 6 個は、結果を、規約違反を止めるDB制約の表に書き、同梱のテストを動かした記録が要る 10 個は、品質の検査が使う
 async function part() { const f = process.env.QUALITY_CHECK_PART ?? path.join(DIR, '..', '試し', 'テストを動かす.mjs'); if (!f || !fs.existsSync(f)) cant('品質の検査の部品がない'); return import(pathToFileURL(f).href); }
 const partArgs = (ctx) => ({ db: ctx.db, skill: ctx.skill, dir: ctx.dir, near: ctx.near, common: buildCommonFiles(ctx.db), cssPath: process.env.SKILL_OUTPUT_CSS ?? path.join(os.homedir(), 'agent-home', 'design-systems', 'skill-output', 'skill-output.css'), tools: tools(), un: resolver(ctx.db, ctx.skill).un });
-// ---- 条件ごとの、道具の動かし方。戻り値は、事実: { hits(見つけた所の全部) }、{ guide(2 回作った中身の値と、今の guide.html の中身の値) }、{ zip(確かめのコマンドの終了コードと、出した文) }、{ tests(テストごとの終了コード) } のどれか。
+// ---- 条件ごとの、ツールの動かし方。戻り値は、事実: { hits(見つけた所の全部) }、{ guide(2 回作った中身の値と、今の guide.html の中身の値) }、{ zip(確かめのコマンドの終了コードと、出した文) }、{ tests(テストごとの終了コード) } のどれか。
 // 品質の検査の部品が見る条件だけは、{ ok, evidence } を返す(部品が、条件ごとに、合うかどうかを決めている)。動かせないときは、Undecided を投げる ----
 // 「対象なし」は、調べる物(スキルごとのツール)が 1 つもないことを見た結果なので、見つけた所 0 件の事実にする
 const danger = (name) => ({ db, dir, skill }) => { let j; try { j = checkDanger(dir, db, skill, [name], readSkillTree(dir, db, skill))[name]; } catch (e) { cant(`${name} を動かせない: ${e.message}`); }
@@ -42,7 +42,7 @@ const RUN = {
     const r = spawnSync(process.execPath, [path.join(t, '共通', '確かめる.mjs')], { encoding: 'utf8' });
     return { zip: { exit_code: r.status ?? 255, message: ((r.status === 0 ? r.stdout : r.stderr) || '').trim().split('\n')[0].slice(0, 300) } }; } finally { db.exec('ROLLBACK TO zip; RELEASE zip'); fs.rmSync(t, { recursive: true, force: true }); } },
 };
-// スキルの検査の種類(安全性か品質)に置いた条件のうち、スクリプトを動かす条件の道具を、動かす。戻り値は、条件ごとの事実 { item, rule, cond, how, ok(見つけた所がないか), evidence(見つけた所) } か { …, undecided(動かせなかった理由) }。
+// スキルの検査の種類(安全性か品質)に置いた条件のうち、スクリプトを動かす条件の検査のプログラムを、動かす。戻り値は、条件ごとの事実 { item, rule, cond, how, ok(見つけた所がないか), evidence(見つけた所) } か { …, undecided(動かせなかった理由) }。
 // 合否は、ここでは決めない。事実を表に書いたあとに、DB のビュー(check_item_state、check_calc)が計算する。AI が指摘を出す条件は、DB が、表 ai_read と ai_finding から計算するので、ここでは見ない
 export async function runPlace(ctx, place) {
   const M = q(ctx.db, "SELECT id, rule, cond, how, command FROM must_check WHERE place = ? AND how = '動かす' ORDER BY id", place); const out = new Map();
@@ -72,7 +72,7 @@ function scanResults(db, skill, hash) {
 // 同じホストは、間を空けて開く。404 と 410 は、時間を空けてもう 1 回開き、2 回とも同じときだけ、その番号を返す(短い時間の続けての開きで、404 を返すホストがある)
 const sleep = (ms) => { if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
 export function checkLinks(urls) {
-  if (!urls.length) return []; const bin = process.env.LYCHEE_BIN ?? 'lychee'; const probe = spawnSync(bin, ['--version'], { encoding: 'utf8' }); if (probe.error || probe.status !== 0) cant('リンクを確かめる道具(lychee)がない');
+  if (!urls.length) return []; const bin = process.env.LYCHEE_BIN ?? 'lychee'; const probe = spawnSync(bin, ['--version'], { encoding: 'utf8' }); if (probe.error || probe.status !== 0) cant('リンクを確かめるコマンド(lychee)がない');
   const wait = Number(process.env.LINK_WAIT_MS ?? 3000); const retry = Number(process.env.LINK_RETRY_MS ?? 30000); const last = new Map();
   const open = (url) => { const host = /^https?:\/\/([^/:]+)/.exec(url)?.[1] ?? url; sleep((last.get(host) ?? -Infinity) + wait - Date.now()); const r = spawnSync(bin, ['--no-progress', '--max-retries', '0', '--timeout', '10', '--format', 'json', url], { encoding: 'utf8', timeout: 30000 }); let code = null;
     try { const j = JSON.parse(r.stdout); if (j.successful === 1) code = 200; else { const e = Object.values(j.error_map ?? j.fail_map ?? {}).flat()[0]; const c = e?.status?.code; if (c === 404 || c === 410) code = c; } } catch { /* 読めない出力は、確かめられなかった、にする */ }
@@ -84,7 +84,7 @@ function curlCode(url) {
   const bin = process.env.CURL_BIN ?? 'curl'; const go = (more) => { const r = spawnSync(bin, ['-sL', '-o', '/dev/null', '-m', '20', '-w', '%{http_code}', ...more, '--', url], { encoding: 'utf8', timeout: 30000 }); const c = Number((r.stdout ?? '').trim()); return r.error || !Number.isInteger(c) || c < 100 ? null : c; };
   const head = go(['-I']); if (head >= 200 && head <= 399) return head; return go([]) ?? head;
 }
-// ---- 下書き(登録はしない)。登録する流れ(register)は使わない。記入用紙(新しいskillファクトリー/試し/用紙.mjs)が、途中の回の用紙を調べるときに使う。直しを当てた中身を書き出し、ツールを動かして、結果を表に書き、版の行を追加してみる。終わったら、全部を取り消す(DB は、変えない) ----
+// ---- 下書き(登録はしない)。登録する流れ(register)は使わない。登録データの JSON ファイル(新しいskillファクトリー/試し/登録データ.mjs)が、途中の回の登録データを調べるときに使う。直しを当てた中身を書き出し、ツールを動かして、結果を表に書き、版の行を追加してみる。終わったら、全部を取り消す(DB は、変えない) ----
 // 戻り値は、新のスキルごとの { skill, hash, dir, results(ツールが見る 10 個の条件), fails(版の登録を止める理由の全部。表から読む), blocked(トリガーが出した文。止まらなければ null), scans(非同期のツールの結果) }
 // opt.asNew は、新として調べるスキルの名前。切り替えの条件を見ずに、下書きの中だけで新にして、新のスキルに当たる決まりの全部を調べる(DB には、切り替えを残さない)。
 // opt.kinds が真のときは、下書きの中身に、安全性と品質の検査の条件も当てて、結果を返す(登録は、しない。検査は、版を登録したあとに、その版に行う)
@@ -123,7 +123,7 @@ export async function register(home, ops) {
     for (const { skill, hash } of list) {
       const dir = path.join(home, DRAFT, skillDir(db, skill)); fs.rmSync(dir, { recursive: true, force: true }); for (const [p, body] of buildSkillFiles(db, skill)) if (p !== 'guide.html') writeSkillFile(path.join(dir, p), p, body); // guide.html は、前の版の中身から作った物なので、下書きには書かない
       fs.writeFileSync(path.join(dir, PROSE_FILE), q(db, 'SELECT text FROM prose WHERE skill = ? AND text IS NOT NULL', skill).map((r) => JSON.stringify(r.text)).join('\n') + '\n'); fs.writeFileSync(path.join(dir, HASH_FILE), `${hash}\n`);
-      // 外のページの URL は、開いて、結果を、表 url_check に書く。開く道具がないときは、書かない(トリガーが、確かめの足りない URL を見る)
+      // 外のページの URL は、開いて、結果を、表 url_check に書く。開くコマンドがないときは、書かない(トリガーが、確かめの足りない URL を見る)
       let got = []; const urls = q(db, 'SELECT DISTINCT url FROM url_bad WHERE skill = ?', skill).map((r) => r.url); try { got = checkLinks(urls); recordChecks(db, got, today); } catch (e) { if (!(e instanceof Undecided)) throw e; }
       reports.push({ skill, hash, dir, results: scanResults(db, skill, hash), links: got });
     }
@@ -137,7 +137,7 @@ export async function rescan(home) {
   record(home, (db2) => writeScans(db2, list)); return list.length;
 }
 // ---- 公開の前の、動かし直し。DB の行は、ツールが書いた行と、手で書いた行を、見分けられない。そこで、公開の前に、今の版の中身で、ツールと検査を動かし直して、DB の記録と比べる。DB は、変えない ----
-// 比べるのは、事実の行: ツールと検査の道具の結果(表 scan_run、scan_hit)。合否は、比べない(DB が、事実から計算する)。戻り値は、違う所の一覧
+// 比べるのは、事実の行: ツールと検査のプログラムの結果(表 scan_run、scan_hit)。合否は、比べない(DB が、事実から計算する)。戻り値は、違う所の一覧
 export async function recheck(home) {
   return draft(home, [], async (db) => {
     const diffs = []; const key = (rows) => rows.map((r) => Object.values(r).join(' | ')).sort();
@@ -148,16 +148,16 @@ export async function recheck(home) {
       { // 必要な物がない状態で動かした記録も、動かし直して比べる(手で書いた記録を見つける)
         const runs = () => key(q(db, 'SELECT item, step_key, exit_code, output FROM need_run WHERE skill = ? AND content_hash = ?', s.skill, s.h)); const had = runs(); if (had.length) { writeNeedRuns(db, [{ skill: s.skill, hash: s.h }]); cmp(`${s.skill} の、必要な物がない状態で動かした記録`, had, runs()); } }
       const was = hits(); writeScans(db, [{ skill: s.skill, hash: s.h }]);
-      // 検査の事実がある種類は、道具を動かし直して、事実を書き直す。比べるのは、合否でなく、事実の行(動かした道具と、見つけた所)
-      for (const k of q(db, "SELECT DISTINCT m.place FROM scan_run r JOIN scan_tool t ON t.name = r.tool AND t.side = '検査' JOIN must_check m ON m.id = t.item WHERE r.skill = ? AND r.content_hash = ?", s.skill, s.h)) { const now = await runPlace(ctx, k.place); const und = now.filter((x) => x.undecided); if (und.length) diffs.push(`${s.skill} の${k.place}の検査: 動かし直しで、動かせない道具が ${und.length} 個ある(${und[0].undecided.slice(0, 80)})`); for (const x of und) db.prepare('DELETE FROM scan_run WHERE skill = ? AND content_hash = ? AND tool = ?').run(s.skill, s.h, `条件 ${x.item}`); writeFacts(db, s.skill, s.h, now); }
+      // 検査の事実がある種類は、検査のプログラムを動かし直して、事実を書き直す。比べるのは、合否でなく、事実の行(動かしたツールと、見つけた所)
+      for (const k of q(db, "SELECT DISTINCT m.place FROM scan_run r JOIN scan_tool t ON t.name = r.tool AND t.side = '検査' JOIN must_check m ON m.id = t.item WHERE r.skill = ? AND r.content_hash = ?", s.skill, s.h)) { const now = await runPlace(ctx, k.place); const und = now.filter((x) => x.undecided); if (und.length) diffs.push(`${s.skill} の${k.place}の検査: 動かし直しで、動かせないツールが ${und.length} 個ある(${und[0].undecided.slice(0, 80)})`); for (const x of und) db.prepare('DELETE FROM scan_run WHERE skill = ? AND content_hash = ? AND tool = ?').run(s.skill, s.h, `条件 ${x.item}`); writeFacts(db, s.skill, s.h, now); }
       cmp(`${s.skill} の、ツールと検査の事実`, was, hits());
       if (s.side !== '新') continue;
-      // 検査の事実がある種類は、道具を動かし直して、事実を書き直す(下の比べが、記録と比べる)
+      // 検査の事実がある種類は、検査のプログラムを動かし直して、事実を書き直す(下の比べが、記録と比べる)
     }
     return diffs;
   });
 }
-// ---- スキルの検査(安全性、品質)を、今の版の中身に行う。道具を動かして、事実(動かしたことと、見つけた所)だけを登録する。合否と、条件ごとの結果は、DB が計算する ----
+// ---- スキルの検査(安全性、品質)を、今の版の中身に行う。検査のプログラムを動かして、事実(動かしたことと、見つけた所)だけを登録する。合否と、条件ごとの結果は、DB が計算する ----
 // 戻り値の result は、DB が計算した結果(合格、不合格、判定できない)。「判定できない」のときは、事実だけが登録され、検査の結果の行は、登録されない
 export async function runKind(home, skill, kind, ranAt = null) {
   if (!['安全性', '品質'].includes(kind)) stop(`動かせる検査は、安全性と品質(動作確認は、実際にスキルを使った結果を、「検査を登録する」で登録する)。渡された種類: ${kind}`);

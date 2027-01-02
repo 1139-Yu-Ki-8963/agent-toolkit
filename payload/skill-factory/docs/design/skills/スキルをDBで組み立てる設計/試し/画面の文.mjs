@@ -15,7 +15,7 @@ const VALUE = (s) => /^\$[.["]|^\^|\\[dswbn(.]|\(\?[:=!<]|^[^\s。、]+(\|[^\s�
 const SENTENCE = (s) => JA.test(s) && !VALUE(s) && (/[。、]/.test(s) || s.replace(/\s+/g, '').length >= 12);
 // 見出し、箇条書き、表、タグの形で書く字は、短くても、画面か書き出すファイルに出る
 const LAID = /^\s*(#{1,6} |[-*] |\| )|<\/?[a-z][^<>]*>/m;
-// 調べないファイル: テスト(わざと悪い文を渡す見本を持つ)、見本(スキルに渡した題材の写し)、出来上がった道具の中身
+// 調べないファイル: テスト(わざと悪い文を渡す見本を持つ)、見本(スキルに渡した題材の写し)、出来上がったツールの中身
 const SKIP = /(^|\/)(tests?|samples|fixtures|node_modules|\.tools)\/|\.test\.[cm]?[jt]sx?$|\.min\.(js|css)$|(^|\/)(package(-lock)?|認定)\.json$|(^|\/)guide\.html$/;
 const KIND = { mjs: 'js', js: 'js', cjs: 'js', ts: 'js', jsx: 'js', tsx: 'js', sql: 'sql', html: 'html', json: 'json' };
 export const kindOf = (p) => (SKIP.test(p) ? null : KIND[/\.([a-z]+)$/.exec(p)?.[1]] ?? null);

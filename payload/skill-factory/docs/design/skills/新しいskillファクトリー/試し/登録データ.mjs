@@ -1,8 +1,8 @@
-// 目的: 記入用紙を DB の行から作り、埋めた用紙を DB の行にして登録し、DB が止めた理由を空欄の場所と直し方にして返す。合否を決めるのは DB だけ
-// 引数: 登録する.mjs 用紙 "<作業フォルダ>"。DB の場所は、設定ファイル(設定.mjs)が決め、DB がなければ、空の DB を作る。保存用と書き出しは、DB のファイルと同じフォルダに置く。用紙がなければ 1 回目の用紙を作り、あれば、その回の用紙を DB に当てる
-// 読むもの: DB の表 sf_form_field、sf_form_rule、sf_form_fixed、作業フォルダの用紙と本体のファイル、../共通部品/
-// 書くもの: 作業フォルダの用紙、状態.json、記録.jsonl、置き場(通ったときだけ、書き出しと保存用)、置き場の下書き
-// 終了コード: 0 は、次の用紙を作ったか、登録した。1 は、直す空欄がある。2 は引数の誤り
+// 目的: 登録データの JSON ファイルを DB の行から作り、埋めた登録データを DB の行にして登録し、DB が止めた理由を空欄の場所と直し方にして返す。合否を決めるのは DB だけ
+// 引数: 登録する.mjs 登録データ "<作業フォルダ>"。DB の場所は、設定ファイル(設定.mjs)が決め、DB がなければ、空の DB を作る。保存用と書き出しは、DB のファイルと同じフォルダに置く。登録データがなければ 1 回目の登録データを作り、あれば、その回の登録データを DB に当てる
+// 読むもの: DB の表 sf_form_field、sf_form_rule、sf_form_fixed、作業フォルダの登録データと本体のファイル、../共通部品/
+// 書くもの: 作業フォルダの登録データ、状態.json、記録.jsonl、置き場(通ったときだけ、書き出しと保存用)、置き場の下書き
+// 終了コード: 0 は、次の登録データを作ったか、登録した。1 は、直す空欄がある。2 は引数の誤り
 import { fileURLToPath } from 'node:url'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { common33, lib, read, saved, store, settings, receiver, work, dup, steps as fold } from './設計.mjs';
 import { BOOL_COLUMNS, insert, japanese } from './列の値.mjs';
@@ -17,7 +17,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url)); const COMMON = path.
 // 使うときの確かめは、共有の 1 本と決まりの .sql。配るのは、そのスキルが使う物だけで、テストは共有の側に 1 組だけ置く
 const SHARED = path.join(ROOT, '使うときの確かめ'); const CHECK = 'scripts/shared/確かめる.mjs'; const GUIDE = 'references/前提ツールの入れ方.md';
 export const SKILLS = process.env.SKILLS_ROOT ?? designFile('../../../../skills'); // 今あるスキルと、共通の部品のフォルダ
-// この PC の設定に頼らないように、道具の設定は、同梱のファイルを使う(環境変数があれば、そちらを使う)
+// この PC の設定に頼らないように、ツールの設定は、同梱のファイルを使う(環境変数があれば、そちらを使う)
 const BUNDLED = path.join(ROOT, '同梱');
 process.env.GUIDE_GENERATOR ??= path.join(BUNDLED, 'generating-skill-guide/scripts/generate-guide.mjs');
 process.env.TEXTLINT_CONFIG ??= path.join(BUNDLED, 'textlint/.textlintrc.json');
@@ -32,7 +32,7 @@ const seedLines = (name, skill, to = {}) => {
     ...(l.kind === '質問' ? { question: of(s.question, l.seq)[0] } : {}), ...(l.kind === '選択肢' ? { choice: of(s.choice, l.seq).map((x) => ({ ...x, ...(x.target === 'step' ? { target_step_key: to[l.seq] } : {}) }))[0] } : {}) }));
 };
 
-// ---- 用紙の 1 行目からの // の行を除いて読む ----
+// ---- 登録データの 1 行目からの // の行を除いて読む ----
 const readForm = (f) => JSON.parse(fs.readFileSync(f, 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n'));
 const empty = (v) => v == null || v === '' || (Array.isArray(v) ? v.every(empty) : typeof v === 'object' && Object.values(v).every(empty));
 const list = (v) => (Array.isArray(v) ? v.filter((x) => !empty(x)) : empty(v) ? [] : [v]);
@@ -55,7 +55,7 @@ const stateOf = (c) => { const m = /^件数が\s*(\d+)?/.exec(String(c.状態));
 const STATE_TEXT = { 件数が: (n) => `${n}件である`, 同じ: () => '同じである', '終了コードが 0': () => '終了コードが0である' };
 const condText = (c) => { const { state, num } = stateOf(c); return `${c.見るもの}が、${STATE_TEXT[state]?.(num) ?? state}。`; };
 
-// ---- 用紙を作る。空欄の場所(a[].b)から、入れ子の形にする ----
+// ---- 登録データを作る。空欄の場所(a[].b)から、入れ子の形にする ----
 function makeForm(db, round, preset = {}) {
   const fields = q(db, 'SELECT * FROM sf_form_field WHERE form_round = ? ORDER BY seq', round); const tree = new Map();
   for (const f of fields) { let at = tree; const parts = f.blank.split('.'); parts.forEach((p, i) => { const key = p.replace('[]', ''); const isList = p.endsWith('[]');
@@ -67,11 +67,11 @@ function makeForm(db, round, preset = {}) {
     const items = given ?? [undefined];
     return [`${ind}${JSON.stringify(key)}: [`, ...items.flatMap((it, k) => [`${ind}  {`, ...out(n.kids, `${ind}    `, it), `${ind}  }${k < items.length - 1 ? ',' : ''}`]), `${ind}]${comma}`];
   });
-  const head = [`// 記入用紙 ${round} 回目。"" の所を埋める。使わない空欄は "" のままにする。繰り返す項目は、{ } ごと(または値を)追加する。// の行は説明`];
+  const head = [`// 登録データの JSON ファイル ${round} 回目。"" の所を埋める。使わない空欄は "" のままにする。繰り返す項目は、{ } ごと(または値を)追加する。// の行は説明`];
   return [...head, '{', ...out(tree, '  ', preset), '}', ''].join('\n');
 }
 
-// ---- 用紙を DB の行にする。1 行ごとに、止まった理由を、空欄の場所と一緒に集める ----
+// ---- 登録データを DB の行にする。1 行ごとに、止まった理由を、空欄の場所と一緒に集める ----
 export function fillForms(db, op) {
   const { forms, dir, round } = op;
   const errors = []; const at = (blank, fn) => { try { return fn(); } catch (e) { errors.push({ blank, why: japanese(e.message) }); return undefined; } };
@@ -97,7 +97,7 @@ export function fillForms(db, op) {
   const file = (p, body, blank) => at(blank ?? p, () => { if (db.prepare('SELECT 1 FROM skill_file WHERE skill = ? AND path = ?').get(skill, p)) return; const b = Buffer.from(body); const h = sha(b); const name = `${skill}/${p}`;
     db.prepare('INSERT INTO content(hash, size, body) VALUES(?,?,?) ON CONFLICT DO NOTHING').run(h, b.length, b); insert(db, 'component', { name, owner_skill: skill, hash: h }); insert(db, 'skill_file', { skill, path: p, source: '部品', component: name }); setComponentRefs(db, name, b.toString('utf8')); });
   const common = (p) => file(p, fs.readFileSync(path.join(COMMON, p.replace(/^(references|scripts)\//, ''))));
-  for (const [p, source] of [['SKILL.md', '組み立て'], ['assets/合格の条件.md', '組み立て'], ['assets/guide/構成.md', '組み立て'], ['assets/guide/認定.json', '組み立て'], ['guide.html', 'ほかの道具が作る']]) at(p, () => insert(db, 'skill_file', { skill, path: p, source }));
+  for (const [p, source] of [['SKILL.md', '組み立て'], ['assets/合格の条件.md', '組み立て'], ['assets/guide/構成.md', '組み立て'], ['assets/guide/認定.json', '組み立て'], ['guide.html', 'ほかのスクリプトが作る']]) at(p, () => insert(db, 'skill_file', { skill, path: p, source }));
   const shared = (n) => file(`scripts/shared/${n}`, fs.readFileSync(path.join(SHARED, n)));
   common('references/全スキル共通の決まり.md'); shared('最終出力.sql');
   // 雛形の共通の step が指すファイルは、スキルの中でなく、共通のフォルダに置く。中身は、今あるスキルと同じ物(skills/共通)の全部とし、読んで通した行(読んだ行.tsv)も一緒に入れる。DB にもうあるときは、足さない
@@ -108,13 +108,13 @@ export function fillForms(db, op) {
   at('共有のテストの記録', () => { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), '共有のテスト-')); const top = path.join(tmp, '共通', 'scripts'); const to = path.join(top, 'shared');
     try { fs.cpSync(path.join(SKILLS, '共通', 'scripts'), top, { recursive: true, filter: (f) => path.basename(f) !== 'tests' }); fs.mkdirSync(path.join(to, 'tests')); for (const n of ['判定.sql', '最終出力.sql', ...['判定', '最終出力', '直接実行'].map((t) => `tests/${t}.test.mjs`)]) fs.copyFileSync(path.join(SHARED, n), path.join(to, n)); recordSharedTests(db, to); } finally { fs.rmSync(tmp, { recursive: true, force: true }); } });
 
-  // ---- phase と step の骨組み。最初の 2 つと最後は雛形が決め、間は 2 回目の用紙 ----
+  // ---- phase と step の骨組み。最初の 2 つと最後は雛形が決め、間は 2 回目の登録データ ----
   const required = inputs.filter((r) => r.必須か任意か === '必須').map((r) => r.名前);
   // 雛形が持つ共通の step。鍵は、この部品の中での呼び名。前提ツールの 4 つは、最初の phase に並べる
   const SEED_STEPS = { first: '全スキル共通の決まりを読む', tools: '前提ツールがあるかを探す', ask: '不足している前提ツールをインストールするかをユーザーに聞く', install: '不足している前提ツールをインストールする', make: '一時フォルダを作る', clean: '中間成果物を消す', last: '最終出力を確かめて完了を報告する' };
   const FIRST = { first: {}, tools: { '3-1': 's2-1', '3-2': 's1-3' }, ask: { 2: 's1-4' }, install: { '7-1': 's2-1' } };
   const temp = list(f2.phase).some((p) => list(p.step).some((s) => list(s.作る値).length || (s.種別 === 'AI' && !empty(s.判断))));
-  const phases = [{ key: 'p1', name: X['phase1 名'], conds: [X['phase1 条件'], X['phase1 条件 道具']], steps: Object.keys(FIRST).map((fixed, k) => ({ key: `s1-${k + 1}`, name: SEED_STEPS[fixed], kind: fixed === 'ask' ? 'ユーザー確認' : '固定', fixed })) },
+  const phases = [{ key: 'p1', name: X['phase1 名'], conds: [X['phase1 条件'], X['phase1 条件 前提ツール']], steps: Object.keys(FIRST).map((fixed, k) => ({ key: `s1-${k + 1}`, name: SEED_STEPS[fixed], kind: fixed === 'ask' ? 'ユーザー確認' : '固定', fixed })) },
     { key: 'p2', name: X['phase2 名'], conds: required.length ? required.map((n) => X['phase2 条件'].replace('<名前>', n)) : [X['phase2 条件 任意だけ']], steps: [{ key: 's2-1', name: X['step2-1 名'], kind: 'AI', fixed: 'read' }] }];
   list(f2.phase).forEach((p, i) => phases.push({ key: `p${i + 3}`, name: p.名前, conds: list(p.合格の条件).map(condText), looks: list(p.合格の条件), blank: `phase[${i}]`,
     steps: list(p.step).map((s, j) => ({ key: `s${i + 3}-${j + 1}`, name: s.名前, kind: s.種別, src: s, blank: `phase[${i}].step[${j}]` })) }));
@@ -137,7 +137,7 @@ export function fillForms(db, op) {
   const inputNames = new Set(inputs.map((r) => r.名前));
   for (const r of inputs) at('入力', () => insert(db, 'input_use', { skill, input: r.名前, step_key: 's2-1' }));
   for (const n of required) if (!maker.has(n)) { maker.set(n, 's2-1'); at('入力', () => insert(db, 'step_value', { skill, name: n, step_key: 's2-1' })); }
-  // 1 回目の用紙には手順がないので、値を読み取る手順 2-1 が使う側になる。2 回目からは、手順の「使う値」が使う側になる
+  // 1 回目の登録データには手順がないので、値を読み取る手順 2-1 が使う側になる。2 回目からは、手順の「使う値」が使う側になる
   if (steps.every((s) => s.fixed)) for (const n of required) at('入力', () => db.prepare('INSERT OR IGNORE INTO step_value_use(skill, name, step_key) VALUES(?,?,?)').run(skill, n, 's2-1'));
   for (const s of steps) for (const v of list(s.src?.使う値)) {
     if (inputNames.has(v)) at(`${s.blank}.使う値`, () => { insert(db, 'input_use', { skill, input: v, step_key: s.key }); if (required.includes(v)) insert(db, 'step_value_use', { skill, name: v, step_key: s.key }); });
@@ -174,7 +174,7 @@ export function fillForms(db, op) {
     const schema = s.over ? { type: 'array', items: one } : one;
     file(s.schema, `${JSON.stringify(schema, null, 2)}\n`, `${s.blank}.判断.結果の欄`);
     file(s.ref, [`# ${s.result}の決め方`, '', '## 判定の基準', '', `- 問い: ${j.問い}`, `- 基準: ${j.基準}`, `- 当たる例: ${j.当たる例}`, `- 当たらない例: ${j.当たらない例}`, `- 境目の例: ${j.境目の例}`, ''].join('\n'), `${s.blank}.判断`);
-    at(`${s.blank}.判断`, () => insert(db, 'reference_chapter', { component: `${skill}/${s.ref}`, seq: 1, title: '判定の基準' })); // 章の行は、直しのあとに、DB の道具が作り直す
+    at(`${s.blank}.判断`, () => insert(db, 'reference_chapter', { component: `${skill}/${s.ref}`, seq: 1, title: '判定の基準' })); // 章の行は、直しのあとに、DB のスクリプトが作り直す
     at(`${s.blank}.判断.問い`, () => insert(db, 'judge_question', { skill, step_key: s.key, seq: 1, question: j.問い, base: j.基準, hit: j.当たる例, miss: j.当たらない例, edge: j.境目の例 }));
     for (const a of ['はい', 'いいえ', '決まらない']) at(`${s.blank}.判断.問い`, () => insert(db, 'judge_answer', { skill, step_key: s.key, seq: 1, answer: a, next_seq: null }));
     s.cols = cols;
@@ -182,9 +182,9 @@ export function fillForms(db, op) {
   // ---- 文の中の参照を番号にするため、プログラムの部品を先に置く ----
   const users = new Map(); for (const s of steps) if (s.src?.プログラム) users.set(s.src.プログラム, [...(users.get(s.src.プログラム) ?? []), s]);
   if (round === 3) for (const [name, ss] of users) {
-    const p = programs.get(name); if (!p) { errors.push({ blank: 'プログラム[].ファイル', why: `step「${ss[0].name}」のプログラム ${name} が、3 回目の用紙にない` }); continue; }
+    const p = programs.get(name); if (!p) { errors.push({ blank: 'プログラム[].ファイル', why: `step「${ss[0].name}」のプログラム ${name} が、3 回目の登録データにない` }); continue; }
     const args = argsOf(ss[0].src, inputNames);
-    const body = (key, purpose) => { const f = path.resolve(dir, p[key] ?? ''); if (!p[key] || !fs.existsSync(f)) { errors.push({ blank: `プログラム[${name}].${key}`, why: `ファイル ${p[key] || '(未記入)'} がない(用紙のフォルダからのパス)` }); return null; }
+    const body = (key, purpose) => { const f = path.resolve(dir, p[key] ?? ''); if (!p[key] || !fs.existsSync(f)) { errors.push({ blank: `プログラム[${name}].${key}`, why: `ファイル ${p[key] || '(未記入)'} がない(登録データのフォルダからのパス)` }); return null; }
       const code = fs.readFileSync(f, 'utf8').replace(/^#!.*\n/, '');
       return ['#!/usr/bin/env node', `// 目的: ${purpose}`, `// 引数: ${key === '本体のファイル' ? args : 'なし'}`, `// 読むもの: ${key === '本体のファイル' ? p.読むもの : 'テストが作る一時フォルダ'}`, `// 書くもの: ${key === '本体のファイル' ? p.書くもの : '一時フォルダ(終わる前に消す)'}`, `// 終了コード: ${key === '本体のファイル' ? p.終了コード : '0 はすべて合格。1 は不合格がある'}`, code].join('\n'); };
     const main = body('本体のファイル', p.目的); const test = body('テストのファイル', `${name} の終了コードと出力を確かめる`);
@@ -216,7 +216,7 @@ export function fillForms(db, op) {
   outputs.forEach((o, k) => {
     if (o.種類 === 'ファイル' || o.種類 === 'フォルダ') { const writer = steps.some((s) => s.src?.プログラム && list(s.src.作る出力).includes(o.名前)) ? 'スクリプト' : '実行者';
       at(`出力[${k}].ファイルの形`, () => insert(db, 'kept_file', { skill, name: o.名前, ext: o.ファイルの形, writer })); }
-    // 見本のファイル名は、見分け方のパスのファイル名(guide.html を作る道具が、この名前で、見本と最終出力を結ぶ)
+    // 見本のファイル名は、見分け方のパスのファイル名(guide.html を作るスクリプトが、この名前で、見本と最終出力を結ぶ)
     const base = o.種類 === 'ファイル' ? path.posix.basename(/`([^`]+)`/.exec(String(o.見分け方))?.[1] ?? '').replace(/<[^<>]+>|\*/g, '見本') : '';
     const p = `samples/${/\.(txt|html)$/.test(base) ? base : `${o.名前}.txt`}`; const sample = String(o.見本の中身 ?? '');
     if (!sample.trim()) return errors.push({ blank: `出力[${k}].見本の中身`, why: '見本の中身がない' });
@@ -274,7 +274,7 @@ export function fillForms(db, op) {
   // 自動で書く文のうち、40 字以上の物は、雛形が決めた文として登録する(2 つの step が同じ値を読むと、同じ文になる)
   for (const t of autoTexts) share(num(t));
   if (ai.some((s) => s.cols.some((c) => c.source))) at('拠り所の引用', () => insert(db, 'skill_bullet', { skill, section: 'できないこと', seq: 3, text: '判断の正しさの確かめ: 根拠の引用がファイルにあるかまでを確かめる' }));
-  // 版 38 が求める行。書き手の判断が要る物(件数かどうか、合格の条件の見るものと状態、step の動作)は 2 回目の用紙から、ほかは DB の行から決まる
+  // 版 38 が求める行。書き手の判断が要る物(件数かどうか、合格の条件の見るものと状態、step の動作)は 2 回目の登録データから、ほかは DB の行から決まる
   for (const r of q(db, 'SELECT name FROM step_value WHERE skill = ?', skill)) at('件数の値', () => insert(db, 'sf_value_count', { skill, name: r.name, is_count: counts.has(r.name) ? 1 : 0 }));
   // 件数を出す step の、0 件のときの扱い。step の名前を書けば、その step で中止する
   for (const s of steps) { const z = s.src?.['0件のとき']; if (empty(z)) continue; const to = steps.find((x) => x.name === z)?.key ?? null; at(`${s.blank}.0件のとき`, () => insert(db, 'zero_case', { skill, step_key: s.key, stop_step: to, action: to ? null : z })); }
@@ -290,7 +290,7 @@ export function fillForms(db, op) {
   at('中止の理由の種類', () => db.prepare(`INSERT INTO stop_cause(skill, step_key, seq, kind, cause) SELECT x.skill, x.step_key, x.seq, s.kind, CASE s.kind WHEN 'ユーザー確認' THEN 'ユーザーが中止を選んだ' ELSE '動作が失敗した' END
     FROM (SELECT skill, step_key, seq FROM step_line_all WHERE skill = ?1 AND kind = '文' AND text GLOB '*中止する。*' UNION SELECT skill, step_key, line_seq FROM step_route WHERE skill = ?1 AND target = '中止' UNION SELECT skill, step_key, line_seq FROM step_choice WHERE skill = ?1 AND target = '中止') x
     JOIN step s ON s.skill = x.skill AND s.step_key = x.step_key`).run(skill));
-  // step の働き(狙い、動作、対象)。雛形が決める step の行は、設計担当の一覧(確かめ/働き.tsv)の、同じ名前の step の行と同じ値にする。ほかは、書き手が 2 回目の用紙に書く
+  // step の働き(狙い、動作、対象)。雛形が決める step の行は、設計担当の一覧(確かめ/働き.tsv)の、同じ名前の step の行と同じ値にする。ほかは、書き手が 2 回目の登録データに書く
   at('聞き方', () => insert(db, 'ask_form', { skill, step_key: 's1-3', max_items: 2, way: '選択肢' }));
   const WORK = { first: ['全スキル共通の決まりが頭に入っている', '読み取る', '決まり'], tools: ['前提ツールの有無と版が分かっている', '有無を調べる', '前提ツール'], ask: ['前提ツールを入れるかが決まっている', '許可を聞く', '前提ツールの導入'], install: ['足りない前提ツールが使える状態になっている', '入れる', '前提ツール'], make: ['途中の物の置き場がある', '置き場を作る', '一時フォルダ'], clean: ['途中の物が片付いている', '消す', '一時フォルダ'], read: ['依頼の文にある入力が値として取り出されている', '読み取る', '開始時の入力'], last: ['最終出力がそろいユーザーが完了を知っている', '知らせる', '完了の報告'] };
   for (const s of steps) { const w = s.fixed ? WORK[s.fixed] : [s.src?.働き?.狙い, s.src?.働き?.動作, s.src?.働き?.対象]; if (w.some(empty)) continue;
@@ -348,7 +348,7 @@ const resultCols = (src, inputs) => {
   }
   return { cols, errors };
 };
-// プログラムが読み書きする値の JSON の形の例。AI が作る値は、用紙の「結果の欄」の名前と見本の値で出す
+// プログラムが読み書きする値の JSON の形の例。AI が作る値は、登録データの「結果の欄」の名前と見本の値で出す
 const shapesOf = (step, steps, inputNames, inputs) => {
   const of = (v) => {
     const maker = steps.find((s) => list(s.作る値).includes(v)); if (!maker) return 'この値を作る step がない';
@@ -375,7 +375,7 @@ export const sampleSight = (file, sample) => {
   const all = [...body.matchAll(/<([a-z][a-z0-9]*)\b[^>]*>([^<]*)<\/\1>/gi)].map((m) => ({ look: m[1].toLowerCase(), shown: plain(m[2]) })).filter((x) => x.shown);
   return all.find((x) => x.look === 'h1') ?? all[0];
 };
-const stopWith = (errors) => Object.assign(new Stop('用紙の行を DB に入れられない'), { form: errors });
+const stopWith = (errors) => Object.assign(new Stop('登録データの行を DB に入れられない'), { form: errors });
 
 // 断られた文を書いた欄。指摘が「」で挙げる語を持つ欄のうち、文と同じ値、文を含む値、文に含まれる値の順で選ぶ
 const lintedItem = (forms, line, message) => {
@@ -386,10 +386,10 @@ const lintedItem = (forms, line, message) => {
   const held = word ? all.filter(([, s]) => s.includes(word)) : [];
   const pool = held.length ? held : all.filter(([, s]) => rank(s) < 3);
   const best = pool.sort((a, b) => rank(a[1]) - rank(b[1]) || b[1].length - a[1].length).filter((x, i, xs) => i === 0 || x[1] === xs[0][1]).map(([at]) => at);
-  return `- 空欄: ${best.join('、') || '自動で作る文(用紙の名前の欄を直す)'}\n  DB が止めた理由: 文の指摘: ${message}\n  断った文: 「${line}」`;
+  return `- 空欄: ${best.join('、') || '自動で作る文(登録データの名前の欄を直す)'}\n  DB が止めた理由: 文の指摘: ${message}\n  断った文: 「${line}」`;
 };
 
-// step の行が、用紙の「手順の文」の何番目か(自動で作る行は -1)。行の番号で止まる理由を、欄の場所にする
+// step の行が、登録データの「手順の文」の何番目か(自動で作る行は -1)。行の番号で止まる理由を、欄の場所にする
 const writtenLines = new Map();
 
 // ---- DB が止めた理由を、空欄の場所にする ----
@@ -405,27 +405,27 @@ function explain(db, round, forms, items) {
       return { blank: phases[n] ? fix.replace('phase[]', `phase[${n}]`) : fix, why: `${t.replace(/^phase \d+/, `phase「${phases[n]?.名前 ?? '自動で追加した phase'}」`)}${/を使う step がない|使う物を作らない/.test(t) ? '。出力のファイルを書く step は、種別を「固定」にしてプログラムで書く。AI の step の結果は、後の step が「使う値」で受け取る' : ''}`, field: used ? 'phase[].step[].使う値' : 'phase[].名前' }; }); });
   const HINT = { 47: '1 つの文に書く動作は 1 つ。「〜して、〜する」は 2 文に分ける', 48: '「データ」「情報」「内容」「結果」の前には、「感想の内容」のように「何の」を付ける。「何の」は、入力、値、出力の名前を「」で囲んで書くと確実' };
   const sentences = split.flatMap((it) => { const m = /^外れ \| (47|48) 番[^|]*\| ([\s\S]*)$/.exec(it.why); if (!m) return [it];
-    // この時点の step は番号(s3-1)。番号の 3 が 2 回目の用紙の phase[0] に当たる
+    // この時点の step は番号(s3-1)。番号の 3 が 2 回目の登録データの phase[0] に当たる
     return m[2].split(/(?= \/ )/).map((t) => {
       const at = /s(\d+)-(\d+) の (\d+) 行目: ([\s\S]*)$/.exec(t);
       if (at) { const i = Number(at[1]) - 3; const j = Number(at[2]) - 1; const step = list(phases[i]?.step)[j]; const row = writtenLines.get(`s${at[1]}-${at[2]}`)?.[Number(at[3]) - 1];
-        const blank = step && row?.index >= 0 ? `phase[${i}].step[${j}].手順の文[${row.index}]` : '自動で作る行(用紙の名前の欄を直す)';
+        const blank = step && row?.index >= 0 ? `phase[${i}].step[${j}].手順の文[${row.index}]` : '自動で作る行(登録データの名前の欄を直す)';
         return { blank, why: `step「${step?.名前 ?? `s${at[1]}-${at[2]}`}」の文「${row?.text ?? ''}」: ${at[4]} — ${HINT[m[1]]}`, field: 'phase[].step[].手順の文', plain: true }; }
       const x = /s(\d+)-(\d+): ([\s\S]*)$/.exec(t); const i = x ? Number(x[1]) - 3 : -1; const j = x ? Number(x[2]) - 1 : -1;
-      const step = list(phases[i]?.step)[j]; const blank = step ? `phase[${i}].step[${j}].手順の文[]` : '自動で作る行(用紙の名前の欄を直す)';
+      const step = list(phases[i]?.step)[j]; const blank = step ? `phase[${i}].step[${j}].手順の文[]` : '自動で作る行(登録データの名前の欄を直す)';
       return { blank, why: `${x ? `step「${step?.名前 ?? `s${x[1]}-${x[2]}`}」の文「${x[3]}」` : t} — ${HINT[m[1]]}`, field: 'phase[].step[].手順の文', plain: true }; }); });
   // 文の指摘(表、列、指摘した文、指摘)がある回は、同じ指摘の、行の番号だけの行を出さない
   const linted = sentences.flatMap((it) => { const m = /^外れ \| 文の指摘 \| ([^\t]*)\t([^\t]*)\t([^\t]*)\t([\s\S]*)$/.exec(it.why); return m ? [{ text: m[3], message: m[4] }] : []; });
   const rest = linted.length ? sentences.filter((it) => !/^外れ \| (文の指摘|textlint)/.test(it.why)) : sentences;
-  // 同じ欄の同じ指摘は、短いほうの文の 1 件にする(用紙の値は、組み立てた説明と目的の文の両方に入る)
+  // 同じ欄の同じ指摘は、短いほうの文の 1 件にする(登録データの値は、組み立てた説明と目的の文の両方に入る)
   const shown = new Set();
   for (const { text: line, message } of linted.sort((a, b) => a.text.length - b.text.length)) { const item = lintedItem(forms, line, message); const key = item.split('\n  断った文:')[0]; if (!shown.has(key)) { shown.add(key); out.push(item); } }
   for (const it of rest) {
     let { blank, why } = it; let r = 0;
-    // 通しの実行で、もとの行にない引用と分かったときは、直す所は 2 回目の用紙の見本の値
+    // 通しの実行で、もとの行にない引用と分かったときは、直す所は 2 回目の登録データの見本の値
     const miss = /結果(?:\[\d+\])?\.(\S+?): 引用「[^」]*」が、もとの行にない/.exec(why);
     const at = miss && list(forms[1]?.phase).flatMap((p, i) => list(p.step).map((st, j) => ({ st, i, j }))).find(({ st }) => list(st.判断?.結果の欄).some((c) => c.名前 === miss[1] && c.種類 === '引用'));
-    if (at) { out.push(`- 空欄: phase[${at.i}].step[${at.j}].判断.結果の欄[].見本の値(2 回目の用紙)\n  DB が止めた理由: 引用の欄「${miss[1]}」の見本の値が、もとの行の 1 文か 1 行の全体と合わない\n  直し方: 本体が作る一覧の 1 行にある文を、そのまま全体で書く`); continue; }
+    if (at) { out.push(`- 空欄: phase[${at.i}].step[${at.j}].判断.結果の欄[].見本の値(2 回目の登録データ)\n  DB が止めた理由: 引用の欄「${miss[1]}」の見本の値が、もとの行の 1 文か 1 行の全体と合わない\n  直し方: 本体が作る一覧の 1 行にある文を、そのまま全体で書く`); continue; }
     const run = /^外れ \| 通しの実行 \| ([\s\S]*)$/.exec(why);
     if (run) { out.push(`- 空欄: ${run[1].startsWith('同梱のテスト') ? 'プログラム[].テストのファイル(本体は ../<ファイル名> で読む)' : 'プログラム[].本体のファイル(失敗したコマンドのプログラム)か、入力[].見本の中身'}\n  DB が止めた理由: 通しの実行が失敗した: ${run[1]}`); continue; }
     const v = /^外れ \| 違反を探すビュー \| ([^:]+): ([\s\S]*)$/.exec(why);
@@ -441,10 +441,10 @@ function explain(db, round, forms, items) {
 }
 
 export async function main([work]) {
-  if (!work) { console.error('引数が足りない。node 登録する.mjs 用紙 "<作業フォルダ>"'); process.exit(2); }
+  if (!work) { console.error('引数が足りない。node 登録する.mjs 登録データ "<作業フォルダ>"'); process.exit(2); }
   work = path.resolve(work); fs.mkdirSync(work, { recursive: true }); const started = Date.now();
   const stateFile = path.join(work, '状態.json'); const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : { round: 0, done: false };
-  const formFile = (n) => path.join(work, `用紙-${n}.jsonc`); let db;
+  const formFile = (n) => path.join(work, `登録データ-${n}.jsonc`); let db;
   const base = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'skill-factory');
   try { db = dbFile(base); } catch (e) { console.log(e.message); process.exit(2); }
   const home = path.dirname(db);
@@ -452,15 +452,15 @@ export async function main([work]) {
   const finish = (code, extra = {}) => { fs.appendFileSync(path.join(work, '記録.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), round: state.round, code, seconds: (Date.now() - started) / 1000, chars: printed.join('\n').length, ...extra })}\n`); fs.writeFileSync(stateFile, JSON.stringify(state)); process.exit(code); };
   const mem = openDb();
   if (state.done) { say(`登録は済んでいる。配る書き出し: ${path.join(home, DIST)}`); finish(0); }
-  if (state.round === 0) { state.round = 1; fs.writeFileSync(formFile(1), makeForm(mem, 1)); say(`1 回目の用紙を作った: ${formFile(1)}\n空欄を埋めて、同じコマンドをもう一度実行する。`); finish(0, { made: 1, formChars: fs.statSync(formFile(1)).size }); }
-  // 通った回の用紙が変わっていたら、その回から確かめ直す。後ろの回の用紙は残し、直した回が通ったあとで合わせる
+  if (state.round === 0) { state.round = 1; fs.writeFileSync(formFile(1), makeForm(mem, 1)); say(`1 回目の登録データを作った: ${formFile(1)}\n空欄を埋めて、同じコマンドをもう一度実行する。`); finish(0, { made: 1, formChars: fs.statSync(formFile(1)).size }); }
+  // 通った回の登録データが変わっていたら、その回から確かめ直す。後ろの回の登録データは残し、直した回が通ったあとで合わせる
   const hashOf = (n) => { try { return sha(Buffer.from(JSON.stringify(readForm(formFile(n))))); } catch { return null; } };
   state.hashes ??= {};
   for (let n = 1; n < state.round; n++) {
-    if (!fs.existsSync(formFile(n))) { say(`${n} 回目の用紙がない: ${formFile(n)}。通ったときの用紙を戻して、もう一度実行する。`); finish(1, { errors: ['用紙がない'] }); }
-    if (state.hashes[n] && hashOf(n) !== state.hashes[n]) { say(`${n} 回目の用紙が変わったので、${n} 回目から確かめ直す。`); state.round = n; break; }
+    if (!fs.existsSync(formFile(n))) { say(`${n} 回目の登録データがない: ${formFile(n)}。通ったときの登録データを戻して、もう一度実行する。`); finish(1, { errors: ['登録データがない'] }); }
+    if (state.hashes[n] && hashOf(n) !== state.hashes[n]) { say(`${n} 回目の登録データが変わったので、${n} 回目から確かめ直す。`); state.round = n; break; }
   }
-  // 3 回目の用紙の中身。引数と値の形は、今の 2 回目の用紙から作り、書き手の書いた値は、同じプログラムの欄に引き継ぐ
+  // 3 回目の登録データの中身。引数と値の形は、今の 2 回目の登録データから作り、書き手の書いた値は、同じプログラムの欄に引き継ぐ
   const presetFor = (n, forms, old) => {
     if (n !== 3) return {};
     const names = new Set(list(forms[0].入力).map((r) => r.名前)); const all = list(forms[1]?.phase).flatMap((p) => list(p.step));
@@ -468,18 +468,18 @@ export async function main([work]) {
   };
   if (!fs.existsSync(formFile(state.round))) {
     fs.writeFileSync(formFile(state.round), makeForm(mem, state.round, presetFor(state.round, state.round === 3 ? [readForm(formFile(1)), readForm(formFile(2))] : [])));
-    say(`${state.round} 回目の用紙がないので、作り直した: ${formFile(state.round)}\n空欄を埋めて、同じコマンドをもう一度実行する。`); finish(0, { made: state.round });
+    say(`${state.round} 回目の登録データがないので、作り直した: ${formFile(state.round)}\n空欄を埋めて、同じコマンドをもう一度実行する。`); finish(0, { made: state.round });
   }
   const round = state.round; let forms;
-  try { forms = Array.from({ length: round }, (_, i) => readForm(formFile(i + 1))); } catch (e) { say(`用紙を JSON として読めない: ${e.message}`); finish(1, { errors: ['JSON の誤り'] }); }
+  try { forms = Array.from({ length: round }, (_, i) => readForm(formFile(i + 1))); } catch (e) { say(`登録データを JSON として読めない: ${e.message}`); finish(1, { errors: ['JSON の誤り'] }); }
   const programs = round >= 2 ? [...new Set(list(forms[1].phase).flatMap((p) => list(p.step).map((s) => s.プログラム).filter(Boolean)))] : [];
   const lastRound = round === 3 || (round === 2 && !programs.length);
   fs.mkdirSync(home, { recursive: true }); if (store.isNew(home)) { let fresh; try { fresh = store.createTables(home); } catch (e) { say(e.message); finish(2, { errors: [e.message] }); } loadTypeList(fresh); fresh.close(); }
-  const ops = [{ op: '記入用紙を当てる', forms, dir: work, round, reason: '記入用紙から登録する' }];
+  const ops = [{ op: '登録データを当てる', forms, dir: work, round, reason: '登録データから登録する' }];
   let items = []; let ok = false;
   try {
     if (lastRound) { const r = await register(home, ops); ok = r.ok; if (!ok) items = r.blockers.map((b) => ({ why: b.split(' | ').slice(1).join(' | ') })); }
-    else { const reports = await check(home, ops); items = reports.flatMap((r) => r.fails).filter((why) => !why.includes('決まった動作の step が、スクリプトを使わない') && !(round === 1 && why.includes('作る step のない最終出力'))) /* プログラムの本体を書く前の回では、まだ使う行がない。1 回目の用紙は、step を持たないので、出力を作る step もまだない(2 回目からは見る)。最後の回の版の登録は、DB が見る */.map((why) => ({ why })); ok = true; }
+    else { const reports = await check(home, ops); items = reports.flatMap((r) => r.fails).filter((why) => !why.includes('決まった動作の step が、スクリプトを使わない') && !(round === 1 && why.includes('作る step のない最終出力'))) /* プログラムの本体を書く前の回では、まだ使う行がない。1 回目の登録データは、step を持たないので、出力を作る step もまだない(2 回目からは見る)。最後の回の版の登録は、DB が見る */.map((why) => ({ why })); ok = true; }
   } catch (e) { if (e.form) items = e.form; else if (e.blockers) items = e.blockers.map((b) => ({ why: b.split(' | ').slice(1).join(' | ') })); else items = [{ why: e.message }]; ok = false; }
   const shown = explain(mem, lastRound ? 3 : round, forms, items);
   if (shown.length || (lastRound && !ok)) { say(`${round} 回目: DB が ${shown.length} 件を止めた。次の空欄だけを直して、同じコマンドをもう一度実行する。`); say(shown.join('\n')); finish(1, { errors: shown }); }
@@ -491,7 +491,7 @@ export async function main([work]) {
     let old; try { old = readForm(next); } catch { old = null; }
     if (old) { const made = makeForm(mem, 3, presetFor(3, forms, old)); const tmp = `${next}.新`; fs.writeFileSync(tmp, made);
       if (JSON.stringify(readForm(tmp)) === JSON.stringify(old)) fs.rmSync(tmp);
-      else { let n = 1; while (fs.existsSync(path.join(work, `用紙-3.旧${n}.jsonc`))) n++; fs.renameSync(next, path.join(work, `用紙-3.旧${n}.jsonc`)); fs.renameSync(tmp, next); say(`2 回目の用紙に合わせて、3 回目の用紙を作り直した。前の用紙は 用紙-3.旧${n}.jsonc に残した。`); } }
+      else { let n = 1; while (fs.existsSync(path.join(work, `登録データ-3.旧${n}.jsonc`))) n++; fs.renameSync(next, path.join(work, `登録データ-3.旧${n}.jsonc`)); fs.renameSync(tmp, next); say(`2 回目の登録データに合わせて、3 回目の登録データを作り直した。前の登録データは 登録データ-3.旧${n}.jsonc に残した。`); } }
   }
-  say(`${round} 回目は通った。次の用紙: ${formFile(state.round)}\n空欄を埋めて、同じコマンドをもう一度実行する。`); finish(0, { passed: round, formChars: fs.statSync(formFile(state.round)).size });
+  say(`${round} 回目は通った。次の登録データ: ${formFile(state.round)}\n空欄を埋めて、同じコマンドをもう一度実行する。`); finish(0, { passed: round, formChars: fs.statSync(formFile(state.round)).size });
 }

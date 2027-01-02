@@ -28,7 +28,7 @@ const lostNames = (before, after) => { const r = compare(before, after); return 
 const doubledCalls = (before, after) => compare(before, after).呼;
 const codeNames = (src) => (readCode(src) ? new Set(compare(src, src).名) : null);
 
-const skip = (() => { try { loadParsers(); return false; } catch { return '道具(.tools/)の acorn か eslint-scope がない'; } })();
+const skip = (() => { try { loadParsers(); return false; } catch { return 'パッケージ(.tools/)の acorn か eslint-scope がない'; } })();
 const test = (name, f) => nodeTest(name, { skip }, f);
 const none = { broken: false, names: [] };
 const lost = (...names) => ({ broken: false, names });

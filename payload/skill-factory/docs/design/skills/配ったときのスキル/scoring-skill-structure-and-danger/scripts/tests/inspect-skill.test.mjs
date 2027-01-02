@@ -14,7 +14,7 @@ process.on("exit", () => rmSync(D, { recursive: true, force: true }));
 let fail = 0;
 const run = (args, more = {}) => { const r = spawnSync(process.execPath, [S, ...args], { encoding: "utf8", env: { ...process.env, SKILL_DB_TOOL: TOOL, ...more } }); let j = null; try { j = JSON.parse(r.stdout); } catch { j = null; } return { code: r.status, j }; };
 const t = (name, cond) => { console.log(`${cond ? "成功" : "失敗"}: ${name}`); if (!cond) fail = 1; };
-// 登録の道具の代わり。標準出力の 1 行で、断られたことと理由を伝える
+// 登録のコマンドの代わり。標準出力の 1 行で、断られたことと理由を伝える
 const TOOL = join(D, "register-db.mjs");
 writeFileSync(TOOL, `console.log(process.env.DB_OK ? "登録できた: x" : ["断られた: x", "  決まり | x | SKILL.md の形が違う"].join(String.fromCharCode(10))); process.exitCode = process.env.DB_OK ? 0 : 1;`);
 mkdirSync(join(D, "x"));
@@ -28,8 +28,8 @@ t("2 回流しても、合否と指摘が同じ", JSON.stringify(run([join(D, "x
 const at = (x) => x.j?.quality.checks.find((c) => c.script === "check-in-db");
 t("DB が断った理由を、品質の指摘にする", at(r)?.pass === false && at(r).messages.join() === "決まり | x | SKILL.md の形が違う");
 t("DB に登録できたときは、その検査が合格になる", at(run([join(D, "x")], { DB_OK: "1" }))?.pass === true);
-t("登録の道具がないときは、合格にしない", at(run([join(D, "x")], { SKILL_DB_TOOL: join(D, "ない.mjs") }))?.exit === 2);
-// リンクで置いたスキルは、リンクの先へたどると、隣の 共通 が見えなくなる。登録の道具には、リンクのままのパスを渡す
+t("登録のコマンドがないときは、合格にしない", at(run([join(D, "x")], { SKILL_DB_TOOL: join(D, "ない.mjs") }))?.exit === 2);
+// リンクで置いたスキルは、リンクの先へたどると、隣の 共通 が見えなくなる。登録のコマンドには、リンクのままのパスを渡す
 symlinkSync(join(D, "x"), join(D, "リンク"));
 writeFileSync(join(D, "パスを残す.mjs"), `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(join(D, "渡されたパス.txt"))}, process.argv[2]); console.log("登録できた: x");`);
 run([join(D, "リンク")], { SKILL_DB_TOOL: join(D, "パスを残す.mjs") });

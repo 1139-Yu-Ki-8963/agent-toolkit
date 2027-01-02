@@ -407,7 +407,7 @@ async function distinctUnique(svc: any, built: { child: Row; parent: Row | null 
   }
 }
 
-// 測る道具に渡す、点検用の行ごとの値の文字(measure-breaks.js の rowStrings と同じ並び)。項目の一意の列の文字の値は、重なるときに末尾を番号に置き換えて入れるので、置き換えない頭の文字(3 文字以上のとき)で探す。頭が 3 文字に足りない短い値は、値のまま探す。
+// 測るスクリプトに渡す、点検用の行ごとの値の文字(measure-breaks.js の rowStrings と同じ並び)。項目の一意の列の文字の値は、重なるときに末尾を番号に置き換えて入れるので、置き換えない頭の文字(3 文字以上のとき)で探す。頭が 3 文字に足りない短い値は、値のまま探す。
 export function rowProbes(values: any, normal: Normal): string[][] {
   const names = new Map<string, string>();
   try { for (const it of read('items.json').items ?? []) names.set(it.label, it.name); } catch (e) { /* items.json がないときは、置き換えない */ }
@@ -491,7 +491,7 @@ async function withLogin(svc: any, built: { child: Row; parent: Row | null }[]):
   return built;
 }
 
-// 入れる行を組み立てる。build で行を作り、ログインした人に結ぶ列にその人の値を入れ、項目の一意の列を行ごとに違う値にする。行を入れる処理と、調べる道具が、同じ行を使うため。
+// 入れる行を組み立てる。build で行を作り、ログインした人に結ぶ列にその人の値を入れ、項目の一意の列を行ごとに違う値にする。行を入れる処理と、調べる関数が、同じ行を使うため。
 async function prepared(svc: any, normal: Normal, values: Row[], mark: string, markCol: MarkCol | null): Promise<{ child: Row; parent: Row | null }[]> {
   const built = await withLogin(svc, build(normal, JSON.parse(JSON.stringify(values)), mark, markCol));
   await distinctUnique(svc, built, normal);
@@ -687,7 +687,7 @@ export function allRejectedError(state: string, rows: number, rejected: { index:
   return Object.assign(new Error('DB が、状態 ' + state + ' の点検用の行を 1 行も受け付けなかった(' + rejected[0].reason + ')'), { tag: 'all-rejected', detail: { state, reason: rejected[0].reason } });
 }
 
-// 調べる道具(行が出ないとき)。状態の 1 行目を入れたあとに呼ぶ。開いて絞り込み、出なければ絞り込みだけを 5 回までやり直し、それでも出なければ開き直して同じことをする。1 回ごとの、やり方 way(narrow か reopen)と、出たか shown と、待った秒 seconds を返す。
+// 調べる関数(行が出ないとき)。状態の 1 行目を入れたあとに呼ぶ。開いて絞り込み、出なければ絞り込みだけを 5 回までやり直し、それでも出なければ開き直して同じことをする。1 回ごとの、やり方 way(narrow か reopen)と、出たか shown と、待った秒 seconds を返す。
 export async function probeShown(app: any, browser: any, mark: string, rows: Row[], waitMs = 5_000): Promise<{ way: string; shown: boolean; seconds: number }[]> {
   const tries: { way: string; shown: boolean; seconds: number }[] = [];
   for (const way of ['narrow', 'reopen']) {
@@ -707,7 +707,7 @@ export async function probeShown(app: any, browser: any, mark: string, rows: Row
 // 主キーが文字の型か。文字の主キーは、DB が値を振らない。
 const TEXT_KEY = /char|text|clob|string|uuid/i;
 
-// 調べる道具(DB が受け付けないとき)。状態の 1 行目を、行を入れる処理と同じく組み立て(入れない)、列の一覧と突き合わせて、値なし(値がなく、値なしを許さず、既定の値を持たない列)、長さ(長さの上限を超える列)、採番なしの主キー(既定の値を持つと分かる主キーを除き、文字の型か、既定の値を持たないと分かる主キーで、値がない列)、一意の重なり(一意の列で、テスト用の DB に同じ値の行がある列)に当たる列を、親の表、子の表の順に返す。子の表の親に結ぶ列は見ない(親の行を入れたあとに、返った主キーを入れる列で、組み立てた時点ではいつも値がないため)。DB の誤りの文は読まない(DB ごとに文が違うため)。
+// 調べる関数(DB が受け付けないとき)。状態の 1 行目を、行を入れる処理と同じく組み立て(入れない)、列の一覧と突き合わせて、値なし(値がなく、値なしを許さず、既定の値を持たない列)、長さ(長さの上限を超える列)、採番なしの主キー(既定の値を持つと分かる主キーを除き、文字の型か、既定の値を持たないと分かる主キーで、値がない列)、一意の重なり(一意の列で、テスト用の DB に同じ値の行がある列)に当たる列を、親の表、子の表の順に返す。子の表の親に結ぶ列は見ない(親の行を入れたあとに、返った主キーを入れる列で、組み立てた時点ではいつも値がないため)。DB の誤りの文は読まない(DB ごとに文が違うため)。
 export async function probeRejected(svc: any, normal: Normal, values: Row[], mark: string): Promise<{ table: string; column: string; why: string; type: string }[]> {
   const first = (await prepared(svc, normal, values.slice(0, 1), mark, await markColumnOf(svc)))[0];
   const all = await allColumns(svc);
@@ -750,7 +750,7 @@ function headingCells(o: { scope: string; needles: string[] }): { heading: strin
   return out;
 }
 
-// 調べる道具(項目にない見出しがあるとき)。ふだんの状態の 1 行を入れたあとに呼ぶ。画面を開いて絞り込み、点検する範囲の列ごとに、見出しと、列の行の文字がふだんの 1 行の値を含むか(holdsRowValue)を返す。
+// 調べる関数(項目にない見出しがあるとき)。ふだんの状態の 1 行を入れたあとに呼ぶ。画面を開いて絞り込み、点検する範囲の列ごとに、見出しと、列の行の文字がふだんの 1 行の値を含むか(holdsRowValue)を返す。
 export async function probeHeadings(app: any, browser: any, mark: string, rows: Row[], normalRowFlat: Row, scope: string): Promise<{ heading: string; holdsRowValue: boolean }[]> {
   await show(app, browser, mark, rows);
   const needles = Object.values(normalRowFlat).filter((v) => (typeof v === 'string' && v.trim() !== '') || typeof v === 'number').map((v) => String(v).trim());

@@ -6,7 +6,7 @@
     ],
     "check-tools": [
       "確かめる.mjs",
-      "道具の版.sql"
+      "前提ツールの版.sql"
     ],
     "check-final-outputs": [
       "確かめる.mjs",

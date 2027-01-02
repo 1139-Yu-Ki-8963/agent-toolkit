@@ -54,7 +54,7 @@ const mutants = [
   {name: '雛形にある欄を型の表から消す', file: shapeRef, from: '"example": 文字列か null, ', to: '', program: 'test-static.mjs', kase: "state.json のキー"},
   {name: 'テストの makeState からキーを消す', file: 'tests/lib/report.mjs', from: "screen: null, ", to: '', program: 'test-static.mjs', kase: "state.json のキー"},
   {name: 'テストの threeQuestions の要素から欄を消す', file: 'tests/lib/report.mjs', from: "multiple: false, ", to: '', program: 'test-static.mjs', kase: "state.json のキー"},
-  {name: 'state.json の更新で図の欄を畳んだままにする', file: 'index.html', from: '  $(\'figbox\').hidden = !state.figures.length || questionsOpen();', to: '  $(\'figbox\').hidden = true;', program: 'test-screen.mjs', kase: "段階の帯と文書と図とダウンロード"},
+  {name: 'state.json の更新で図の欄を畳んだままにする', file: 'index.html', from: '  $(\'figbox\').hidden = !state.figures.length || questionsOpen();', to: '  $(\'figbox\').hidden = true;', program: 'test-screen.mjs', kase: "図とダウンロードの欄の条件"},
 ];
 
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'sf-mutants.'));

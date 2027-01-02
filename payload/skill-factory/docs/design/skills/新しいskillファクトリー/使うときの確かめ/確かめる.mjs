@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// 目的: スキルが使われるときの確かめの、ただ 1 本のプログラム。決まりの .sql をメモリの中だけの DB で動かすほかに、形、つながり、道具の版の確かめを持つ
-// 引数: 決まりの .sql のパス、または 形、つながり、道具 のどれかと、その入力(呼び方は下に並べる)
+// 目的: スキルが使われるときの確かめの、ただ 1 本のプログラム。決まりの .sql をメモリの中だけの DB で動かすほかに、形、つながり、前提ツールの版の確かめを持つ
+// 引数: 決まりの .sql のパス、または 形、つながり、前提ツール のどれかと、その入力(呼び方は下に並べる)
 // 読むもの: 引数のファイル。形とつながりは、環境変数 SKILL_DATA_CHECK_TOOLS のフォルダか、スキルのフォルダの .tools の Ajv 一式
-// 書くもの: --出す、--追記、--結果 で指したファイル(書きかけは <書き先>.tmp)と、「道具」の呼び方が作るツールのフォルダ
-// 終了コード: 決まりと形とつながりは、0 は合格、1 は不合格(決まりの行の「終了」が 2 のときは 2)、2 は呼び出し、道具の誤りで判定できない。道具は、下の「道具の版」の節の説明のとおり
+// 書くもの: --出す、--追記、--結果 で指したファイル(書きかけは <書き先>.tmp)と、「前提ツール」の呼び方が作るツールのフォルダ
+// 終了コード: 決まりと形とつながりは、0 は合格、1 は不合格(決まりの行の「終了」が 2 のときは 2)、2 は呼び出し、前提ツールの誤りで判定できない。前提ツールは、下の「前提ツールの版」の節の説明のとおり
 // 引数の呼び方は、次のどれか
 //   <決まり.sql> [--形 <JSON Schema>] [--終了 <名前>=<読めないときの終了コード>,<形の外れの終了コード>] [--任意 <ないときに飛ばす名前>] [--基準 <フォルダ>] [--結果 <JSON のパス>] <名前>=<JSON のパス>… <名前>:=<値>… <名前>@=<文章のパス>… [--読めない終了 <1 か 2>] [--事実 <事実のプログラム>] [--BOMを残す]
 //   形 <形のファイル(JSON Schema)> <確かめる JSON のファイル>
 //   つながり <つながりの一覧のファイル> <確かめる JSON のファイル> <基準フォルダ>
-//   道具 "<SKILL.md があるフォルダ>" [--prepare | --installed | --installed-again](決まりは、このファイルと同じフォルダの 道具の版.sql)
+//   前提ツール "<SKILL.md があるフォルダ>" [--prepare | --installed | --installed-again](決まりは、このファイルと同じフォルダの 前提ツールの版.sql)
 // 決まりの .sql: 表「要る入力」(名前)と、ビュー「問題」(場所, 理由, 直し方, 終了)を作る。ビュー「知らせ」(文)は任意。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -445,7 +445,7 @@ export function judgeSync({ rules, schema, schemas = {}, codes = {}, base = proc
   } finally { db.close(); }
 }
 
-// ---- 道具の版
+// ---- 前提ツールの版
 // 終了コード: 0 はそろっている(--prepare では、コマンドを出せた)。1 は、足りないか版が違うツールがある。3 は、--installed で、追加のコマンドの実行が要る。2 は、引数の誤りか、確かめられないか、入れるコマンドを出せないか、共有の置き場があるのに、足りないか版が違うツールがある
 const OS = { darwin: 'macOS', linux: 'Linux', win32: 'Windows' };
 const BROWSER = '@playwright/browser-chromium';
@@ -498,26 +498,26 @@ function browserFacts(name, modules) {
   return out;
 }
 
-// 見つかった道具の名前、版、場所を事実の表に書き、足りない道具は 道具の版.sql のビューに決めさせる
+// 見つかった前提ツールの名前、版、場所を事実の表に書き、足りないツールは 前提ツールの版.sql のビューに決めさせる
 export async function missingTools(all, tools, platform) {
   const db = openSqlite(':memory:');
   try {
-    db.exec('CREATE TABLE 道具(順 INTEGER PRIMARY KEY, 名前 TEXT, 区分 TEXT, 要る版 TEXT, 見つかった版, 場所 TEXT, コマンド INTEGER); CREATE TABLE 道具のファイル(順 INTEGER, パス TEXT, 在る INTEGER); CREATE TABLE ブラウザ(順 INTEGER, 本体 INTEGER, 画面なし INTEGER, 場所 TEXT)');
+    db.exec('CREATE TABLE ツール(順 INTEGER PRIMARY KEY, 名前 TEXT, 区分 TEXT, 要る版 TEXT, 見つかった版, 場所 TEXT, コマンド INTEGER); CREATE TABLE ツールのファイル(順 INTEGER, パス TEXT, 在る INTEGER); CREATE TABLE ブラウザ(順 INTEGER, 本体 INTEGER, 画面なし INTEGER, 場所 TEXT)');
     const modules = path.join(tools, 'node_modules');
     all.forEach((t, i) => {
       const dir = path.join(modules, t.name);
       const found = t.base ? null : readJson(path.join(dir, 'package.json'))?.version;
-      db.prepare('INSERT INTO 道具 VALUES(?,?,?,?,?,?,?)').run(i, t.name, t.base ? '前提' : 'スキルごとのツール', t.version,
+      db.prepare('INSERT INTO ツール VALUES(?,?,?,?,?,?,?)').run(i, t.name, t.base ? '前提' : 'スキルごとのツール', t.version,
         typeof found === 'string' || typeof found === 'number' ? found : null, t.base ? null : slash(dir), t.base ? Number(hasCommand(t.name, platform)) : null);
       if (t.base) return;
-      for (const f of t.files) db.prepare('INSERT INTO 道具のファイル VALUES(?,?,?)').run(i, f, Number(fs.existsSync(path.join(dir, f))));
+      for (const f of t.files) db.prepare('INSERT INTO ツールのファイル VALUES(?,?,?)').run(i, f, Number(fs.existsSync(path.join(dir, f))));
       // 版かファイルが合わないパッケージは、読み込まない
       if ((t.name === BROWSER || t.name === 'playwright') && found === t.version && t.files.some((f) => fs.existsSync(path.join(dir, f)))) {
         const b = browserFacts(t.name, modules);
         db.prepare('INSERT INTO ブラウザ VALUES(?,?,?,?)').run(i, b.本体, b.画面なし, b.場所);
       }
     });
-    db.exec(fs.readFileSync(path.join(HERE, '道具の版.sql'), 'utf8'));
+    db.exec(fs.readFileSync(path.join(HERE, '前提ツールの版.sql'), 'utf8'));
     db.exec(GATE_SQL);
     try { db.exec('INSERT INTO 合格 DEFAULT VALUES'); return []; }
     catch (e) { if (!e.message.includes('問題が残っている')) throw e; }
@@ -662,7 +662,7 @@ async function rulesMain(args) {
   process.exit(code);
 }
 
-// ---- 入口。第 1 引数が 形、つながり、道具 のときはその確かめ、ほかは決まりの .sql
+// ---- 入口。第 1 引数が 形、つながり、前提ツール のときはその確かめ、ほかは決まりの .sql
 // 終了コード 2 の理由を、「理由: 」と「ユーザーが次にすること: 」の 2 行にする。外れが 2 件以上でも、理由の行は 1 行とする
 const stopText = (lines) => {
   const reasons = [];
@@ -692,7 +692,7 @@ if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process
     const r = run(...args);
     if (r.lines.length) console.error(r.code === 2 ? stopText(r.lines) : r.lines.join('\n'));
     process.exit(r.code);
-  } else if (args[0] === '道具') {
+  } else if (args[0] === '前提ツール') {
     toolsMain(args.slice(1)).then((code) => { process.exitCode = code; }, (e) => {
       console.error(e instanceof Stop ? e.message : `理由: 前提ツールを確かめられない(${e.message})。ユーザーが次にすること: スキルを入れ直してから、もう一度実行する`);
       process.exitCode = 2;

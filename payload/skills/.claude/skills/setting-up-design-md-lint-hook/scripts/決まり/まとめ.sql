@@ -139,7 +139,7 @@ CREATE VIEW 計(v) AS SELECT 中身 FROM ファイル WHERE 名前 = '計画';
 CREATE VIEW 出(d) AS SELECT 値 || '/.design-md-lint/' FROM 値 WHERE 名前 = '出力' AND 値 <> '';
 CREATE VIEW 雛(d) AS SELECT 値 FROM 値 WHERE 名前 = 'スキルのフォルダ';
 CREATE VIEW ある(k) AS SELECT n.value FROM 値表, json_each('["colors","rounded","spacing","fontSize"]') n WHERE EXISTS (SELECT 1 FROM json_each(値表.v, '$.トークン.' || n.value));
-CREATE VIEW 道具(名, 種類) AS SELECT j.value ->> '名前', j.value ->> '種類' FROM 計, json_each(計.v, '$.ツール') j ORDER BY CAST(j.key AS INTEGER);
+CREATE VIEW 使うパッケージ(名, 種類) AS SELECT j.value ->> '名前', j.value ->> '種類' FROM 計, json_each(計.v, '$.ツール') j ORDER BY CAST(j.key AS INTEGER);
 CREATE VIEW 写す(はい) AS SELECT EXISTS (SELECT 1 FROM ファイル, json_each(ファイル.中身, '$.規則') j WHERE ファイル.名前 = '仕分け' AND j.value ->> '写し先' = 'inline-style' AND j.value ->> '答え' = 'はい');
 -- 許す値は、トークンの値(正規表現の記号は字として扱う)、変数の参照、性質ごとの決まった語。同じ物は先の 1 つにして「|」でつなぐ
 CREATE VIEW 語(k, 組, i, w) AS
@@ -162,21 +162,21 @@ CREATE VIEW 禁止(順, v) AS SELECT n.順, json_object('pattern', n.p, 'message
 -- 識別はツールの名前、番号は通し番号
 CREATE VIEW 載せる(順, 識別, 拡張子, 規則) AS
   SELECT 1, 'stylelint', (SELECT json_group_array(e ORDER BY i, n) FROM (
-      SELECT CAST(j.key AS INTEGER) AS i, 0 AS n, j.value AS e FROM (SELECT 種類 FROM 道具 WHERE 名 = 'stylelint' LIMIT 1) t, json_each(t.種類) j
-      UNION ALL SELECT CAST(j.key AS INTEGER), 1, 'htm' FROM (SELECT 種類 FROM 道具 WHERE 名 = 'stylelint' LIMIT 1) t, json_each(t.種類) j WHERE j.value = 'html')),
-    '["declaration-property-value-allowed-list"]' WHERE EXISTS (SELECT 1 FROM 道具 WHERE 名 = 'stylelint')
-  UNION ALL SELECT 2, 'htmlhint', '["html","htm"]', '["inline-style-disabled"]' FROM 写す WHERE はい AND EXISTS (SELECT 1 FROM 道具 WHERE 名 = 'htmlhint')
-  UNION ALL SELECT 3, 'eslint', '["jsx","tsx"]', '["better-tailwindcss/no-restricted-classes"]' WHERE EXISTS (SELECT 1 FROM 道具 WHERE 名 = 'eslint');
+      SELECT CAST(j.key AS INTEGER) AS i, 0 AS n, j.value AS e FROM (SELECT 種類 FROM 使うパッケージ WHERE 名 = 'stylelint' LIMIT 1) t, json_each(t.種類) j
+      UNION ALL SELECT CAST(j.key AS INTEGER), 1, 'htm' FROM (SELECT 種類 FROM 使うパッケージ WHERE 名 = 'stylelint' LIMIT 1) t, json_each(t.種類) j WHERE j.value = 'html')),
+    '["declaration-property-value-allowed-list"]' WHERE EXISTS (SELECT 1 FROM 使うパッケージ WHERE 名 = 'stylelint')
+  UNION ALL SELECT 2, 'htmlhint', '["html","htm"]', '["inline-style-disabled"]' FROM 写す WHERE はい AND EXISTS (SELECT 1 FROM 使うパッケージ WHERE 名 = 'htmlhint')
+  UNION ALL SELECT 3, 'eslint', '["jsx","tsx"]', '["better-tailwindcss/no-restricted-classes"]' WHERE EXISTS (SELECT 1 FROM 使うパッケージ WHERE 名 = 'eslint');
 CREATE VIEW 書く物(順, v) AS
   SELECT 1, json_object('先', d || 'stylelint.config.mjs', '中身', 'export default ' || json_pretty(json_object('rules', json_object('declaration-property-value-allowed-list',
       json((SELECT json_group_object(性質, json_array(式) ORDER BY 順) FROM 規則行)))), '  ') || ';' || char(10))
-    FROM 出 WHERE EXISTS (SELECT 1 FROM 道具 WHERE 名 = 'stylelint')
+    FROM 出 WHERE EXISTS (SELECT 1 FROM 使うパッケージ WHERE 名 = 'stylelint')
   UNION ALL SELECT 2, json_object('先', d || 'htmlhint.json', '中身', json_pretty('{"inline-style-disabled":true}', '  ') || char(10))
-    FROM 出, 写す WHERE はい AND EXISTS (SELECT 1 FROM 道具 WHERE 名 = 'htmlhint')
+    FROM 出, 写す WHERE はい AND EXISTS (SELECT 1 FROM 使うパッケージ WHERE 名 = 'htmlhint')
   UNION ALL SELECT 3, json_object('先', 出.d || 'eslint.config.mjs', '中身', replace(replace(全文(雛.d || '/assets/eslint.config.template.mjs'),
       '''<entry の CSS>''', json_quote((SELECT v ->> '$.tailwind.entryのCSS' FROM 計))),
       '[''<止めるクラスの一覧>'']', json_pretty((SELECT json_group_array(json(v) ORDER BY 順) FROM 禁止), '  ')))
-    FROM 出, 雛 WHERE EXISTS (SELECT 1 FROM 道具 WHERE 名 = 'eslint')
+    FROM 出, 雛 WHERE EXISTS (SELECT 1 FROM 使うパッケージ WHERE 名 = 'eslint')
   UNION ALL SELECT 4, json_object('先', d || 'runner.json', '中身', json_pretty(json_object('ツール', json((SELECT json_group_array(json_object('識別', 識別, '番号', printf('T%03d', n), '拡張子', json(拡張子), '規則', json(規則)) ORDER BY n)
       FROM (SELECT *, row_number() OVER (ORDER BY 順) AS n FROM 載せる)))), '  ') || char(10), '形', '../references/runner.schema.json') FROM 出
   -- 検査のスクリプトは、スキルのないプロジェクトの中で runner.json を読むので、同じ形のファイルをそばに置く
@@ -225,13 +225,13 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '表示', json_array((SELECT gro
 CREATE TABLE 要る入力(名前 TEXT);
 -- lint の対応表。実際に違反を出した組だけを持つ(確かめた版は、一時フォルダに入れた実物の package.json の版)。
 -- html-validate、Tailwind v3、Tailwind を使わない JSX と TSX は、違反を確かめていないので持たない
-CREATE TABLE 道具表(順 INTEGER, 名前 TEXT, 種類 TEXT, 要る写し先 TEXT, 規則 TEXT);
-INSERT INTO 道具表 VALUES
+CREATE TABLE パッケージ表(順 INTEGER, 名前 TEXT, 種類 TEXT, 要る写し先 TEXT, 規則 TEXT);
+INSERT INTO パッケージ表 VALUES
   (1, 'stylelint', '["css","scss","html"]', NULL, '["declaration-property-value-allowed-list"]'),
   (2, 'htmlhint', '["html"]', 'inline-style', '["inline-style-disabled"]'),
   (3, 'eslint', '["jsx-tsx"]', NULL, '["better-tailwindcss/no-restricted-classes"]');
 -- 種類が NULL の行は、そのツールを使うときに必ず入れる
-CREATE TABLE 版表(道具 TEXT, 種類 TEXT, パッケージ TEXT, 版 TEXT);
+CREATE TABLE 版表(使うパッケージ TEXT, 種類 TEXT, パッケージ TEXT, 版 TEXT);
 INSERT INTO 版表 VALUES
   ('stylelint', NULL, 'stylelint', '18.2.0'), ('stylelint', 'scss', 'postcss-scss', '4.0.9'), ('stylelint', 'html', 'postcss-html', '2.0.1'),
   ('htmlhint', NULL, 'htmlhint', '1.9.2'),
@@ -241,14 +241,14 @@ CREATE VIEW 種(順, 名) AS SELECT j.key, j.value ->> '名前' FROM d, json_eac
   WHERE j.value ->> '名前' NOT IN (SELECT x.value ->> '種類' FROM d AS e, json_each(e.d, '$.対応外') x);
 CREATE VIEW 使う(順, 名前, 種類, 規則) AS
   SELECT t.順, t.名前, (SELECT json_group_array(value) FROM (SELECT value FROM json_each(t.種類) WHERE value IN (SELECT 名 FROM 種) ORDER BY key)), t.規則
-  FROM 道具表 t WHERE EXISTS(SELECT 1 FROM json_each(t.種類) WHERE value IN (SELECT 名 FROM 種))
+  FROM パッケージ表 t WHERE EXISTS(SELECT 1 FROM json_each(t.種類) WHERE value IN (SELECT 名 FROM 種))
     AND NOT (t.要る写し先 IS NOT NULL AND EXISTS(SELECT 1 FROM ファイル WHERE 名前 = '仕分け')
       AND NOT EXISTS(SELECT 1 FROM ファイル f, json_each(f.中身, '$.規則') r WHERE f.名前 = '仕分け' AND r.value ->> '写し先' = t.要る写し先 AND r.value ->> '答え' = 'はい'));
 CREATE VIEW 外(組, 順, 値) AS
   SELECT 1, x.key, x.value FROM d, json_each(d.d, '$.対応外') x
   UNION ALL SELECT 2, 順, json_object('種類', 名, '理由', '対応表にない種類') FROM 種 WHERE 名 NOT IN (SELECT k.value FROM 使う, json_each(使う.種類) k);
 CREATE VIEW 対応外(j) AS SELECT json_group_array(json(値)) FROM (SELECT 値 FROM 外 ORDER BY 組, 順);
-CREATE VIEW 箱(名, 版) AS SELECT DISTINCT p.パッケージ, p.版 FROM 版表 p JOIN 使う u ON u.名前 = p.道具 WHERE p.種類 IS NULL OR p.種類 IN (SELECT value FROM json_each(u.種類));
+CREATE VIEW 箱(名, 版) AS SELECT DISTINCT p.パッケージ, p.版 FROM 版表 p JOIN 使う u ON u.名前 = p.使うパッケージ WHERE p.種類 IS NULL OR p.種類 IN (SELECT value FROM json_each(u.種類));
 CREATE VIEW 有(名, 指定) AS SELECT x.key, x.value FROM d, json_each(d.d, '$.すでにあるパッケージ') x;
 CREATE VIEW 結果 AS SELECT json_object(
   'ツール', json((SELECT json_group_array(json_object('名前', 名前, '種類', json(種類), '規則', json(規則))) FROM (SELECT * FROM 使う ORDER BY 順))),
@@ -307,7 +307,7 @@ CREATE VIEW 出す物(名前, 中身) AS
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/verify-hook.sql --形 "runner=../references/runner.schema.json" --形 "値=../references/値.schema.json" --事実 見本でhookを動かす.mjs プロジェクト:=<フォルダ> runner=<フォルダ>/.design-md-lint/runner.json 値=<値と規則の JSON> 出力:=<確かめ結果の JSON を書くパス>
 -- 終了コード: 0 は、見本のすべてが期待の終了コードだった。1 は、期待と違うか、見本が 0 件か、JSON が形に合わないか、書けない。2 は引数の誤りか、runner.json がない
 CREATE TABLE 要る入力 AS SELECT value 名前, '引数が足りない。' 理由, 'プロジェクトのフォルダ、runner.json、値と規則の JSON、確かめ結果の JSON を書くパスを渡す。' 直し方 FROM json_each('["プロジェクト","runner","値","出力"]');
-CREATE TABLE 道具 AS SELECT t.value ->> '識別' 名, x.value 種 FROM ファイル, json_each(中身, '$.ツール') t, json_each(t.value, '$.拡張子') x WHERE 名前 = 'runner';
+CREATE TABLE 使うパッケージ AS SELECT t.value ->> '識別' 名, x.value 種 FROM ファイル, json_each(中身, '$.ツール') t, json_each(t.value, '$.拡張子') x WHERE 名前 = 'runner';
 -- 違反の値は、トークンにない値を 13 から順に探す
 CREATE TABLE 色か寸法 AS SELECT k.column1 順, k.column2 性質, k.column3 級, k.column4 頭, k.column5 尾, t.value 値
   FROM (VALUES (1, 'color', 'bg', '#0a0b', '', 'colors'), (2, 'border-radius', 'rounded', '', 'px', 'rounded'), (3, 'padding', 'p', '', 'px', 'spacing'), (4, 'font-size', 'text', '', 'px', 'fontSize')) k, ファイル, json_each(中身, '$.トークン.' || k.column6) t WHERE 名前 = '値';
@@ -316,11 +316,11 @@ CREATE TABLE 違反 AS WITH RECURSIVE n(n) AS (SELECT 13 UNION ALL SELECT n + 1 
 CREATE TABLE 見本 AS WITH 組(順, 種, 頭, 尾) AS (VALUES (1, 'css', '', ''), (2, 'scss', '', ''),
     (3, 'html', '<!doctype html>' || char(10) || '<html lang="en"><head><title>t</title><style>', '</style></head><body>'))
   SELECT 順, iif(悪, 'bad.', 'clean.') || 種 名, 頭 || '.x { ' || 性質 || ': ' || iif(悪, 値, 'var(--x)') || '; }' || char(10) || 尾 || iif(種 = 'html', iif(悪, '', '<p>x</p>') || '</body></html>' || char(10), '') 文, 悪 * 2 期待
-    FROM 組, 違反, (SELECT 1 悪 UNION ALL SELECT 0) WHERE EXISTS(SELECT 1 FROM 道具 WHERE 道具.名 = 'stylelint' AND 道具.種 = 組.種)
+    FROM 組, 違反, (SELECT 1 悪 UNION ALL SELECT 0) WHERE EXISTS(SELECT 1 FROM 使うパッケージ WHERE 使うパッケージ.名 = 'stylelint' AND 使うパッケージ.種 = 組.種)
   UNION ALL SELECT 4, iif(悪, 'inline-bad.html', 'inline-clean.html'), '<!doctype html>' || char(10) || '<html lang="en"><head><title>t</title></head><body><div' || iif(悪, ' style="margin: 0"', '') || '>x</div></body></html>' || char(10), 悪 * 2
-    FROM 違反, (SELECT 1 悪 UNION ALL SELECT 0) WHERE EXISTS(SELECT 1 FROM 道具 WHERE 名 = 'htmlhint')
+    FROM 違反, (SELECT 1 悪 UNION ALL SELECT 0) WHERE EXISTS(SELECT 1 FROM 使うパッケージ WHERE 名 = 'htmlhint')
   UNION ALL SELECT 5, iif(悪, 'bad.tsx', 'clean.tsx'), 'export const A = () => <div className="' || iif(悪, 級 || '-[' || 値 || ']', 'flex') || '">x</div>;' || char(10), 悪 * 2
-    FROM 違反, (SELECT 1 悪 UNION ALL SELECT 0) WHERE EXISTS(SELECT 1 FROM 道具 WHERE 名 = 'eslint')
+    FROM 違反, (SELECT 1 悪 UNION ALL SELECT 0) WHERE EXISTS(SELECT 1 FROM 使うパッケージ WHERE 名 = 'eslint')
   ORDER BY 1, 4 DESC;
 CREATE TABLE 結果 AS SELECT 見本.rowid r, 名, 期待, j.value ->> '終了' 終了, 期待 IS j.value ->> '終了' 合, j.value ->> '文' 文 FROM 見本, ファイル, json_each(中身) j WHERE 名前 = '見本の結果' AND j.value ->> '名' = 名;
 -- 検査のスクリプトが構文の誤りのときだけ出す行で見分け、行の番号を読めないときは 1 行目とする
@@ -329,7 +329,7 @@ CREATE TABLE 構文 AS SELECT j.key r, json_object('ファイル', j.value ->> '
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT '値', '確かめられる見本が 0 件(DESIGN.md が colors、rounded、spacing、fontSize のどの値も持たない)。', 'DESIGN.md の front matter に値を追加してから、もう一度実行する。', 1 WHERE NOT EXISTS(SELECT 1 FROM 違反);
 CREATE VIEW 出す物(名前, 中身) AS SELECT '見本', json_group_array(json_object('名', 名, '文', 文) ORDER BY rowid) FROM 見本
-  UNION ALL SELECT 'CSSも', iif(EXISTS(SELECT 1 FROM 道具 WHERE 名 = 'stylelint'), 'true', 'false')
+  UNION ALL SELECT 'CSSも', iif(EXISTS(SELECT 1 FROM 使うパッケージ WHERE 名 = 'stylelint'), 'true', 'false')
   UNION ALL SELECT '書く', json_array(json_object('先', 値, '形', '../references/確かめ結果.schema.json', 'json', json_patch(json_object('確かめた', json((SELECT json_group_array(json_object('ファイル', '.design-md-lint/samples/' || 名, '期待', 期待, '結果', 終了, '合否', iif(合, '合格', '不合格')) ORDER BY r) FROM 結果)), '飛ばした', json('[]')),
     (SELECT iif(count(*), json_object('構文の誤りのファイル', json_group_array(json(件) ORDER BY r)), '{}') FROM 構文)))) FROM 値 WHERE 名前 = '出力'
   UNION ALL SELECT '形の外れ', '{"終了":1}' UNION ALL SELECT '書けない', '{"終了":1}'

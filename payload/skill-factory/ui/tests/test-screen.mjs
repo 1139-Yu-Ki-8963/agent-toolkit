@@ -1018,6 +1018,7 @@ testCase('図とダウンロードの欄の条件', async page => {
   putFile('成果物 1.txt', '中身');
   writeState(makeState({figures: [{tab: 'phase と step の流れ図', path: 'ui/figures/3-phase と step の流れ図.svg'}], downloads: ['成果物 1.txt']}));
   check('空白と日本語の名前の図を出す', await until(async () => (await page.locator('#figure #fig-jp').count()) === 1));
+  check('図があるときは図の欄を出す', await waitVisible(page, '#figbox'));
   check('図が 1 つのときはタブを出さない', (await page.locator('#tabs .tab').count()) === 0);
   await page.click('#dl');
   await page.click('#dl');

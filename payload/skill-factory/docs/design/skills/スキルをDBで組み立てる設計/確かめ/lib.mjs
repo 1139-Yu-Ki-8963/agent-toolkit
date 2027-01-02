@@ -212,7 +212,7 @@ function parseBody(lines, stepKey, kind, model, tok) {
   return out;
 }
 
-// ---- SKILL.md を上から読む道具。2 つの型の取り込みが使う ----
+// ---- SKILL.md を上から読むスクリプト。2 つの型の取り込みが使う ----
 function reader(md, model) {
   if (md.includes('\r')) reject('SKILL.md が CR の改行を持つ');
   const L = md.split('\n'); const r = { i: 0, L };
@@ -673,10 +673,10 @@ export function renderSkill(db, name, opt = {}) {
 
 // ---- スクリプトの頭と import を読む ----
 // スクリプトが読み込む先の字を、TypeScript の構文の木で集める: import の文、export … from、import('…')、require('…')。文字列とコメントの中の字は、import でないので数えない
-// TypeScript は、スキルの検査の道具(環境変数 SKILL_DATA_CHECK_TOOLS)の物を使う。要るのは、まだ読んでいない中身のスクリプトがあるときだけ(取り込みと、スクリプトを入れるか直す作業)。
+// TypeScript は、スキルの検査のプログラム(環境変数 SKILL_DATA_CHECK_TOOLS)の物を使う。要るのは、まだ読んでいない中身のスクリプトがあるときだけ(取り込みと、スクリプトを入れるか直す作業)。
 // 読んだ結果は、中身の値を鍵にして、表 script_read に覚える。中身の変わらないスクリプトは、表の行を使うので、文を直す、確かめる、作り直す作業は、TypeScript なしで動く
-// ないときは、「import がない」と読み違えないように、足りない道具の名前と、入れてよいかを 1 回だけ聞く質問を出して止める(終了コード 3)。質問と選択肢の文は、全部の前提ツールに同じ文を使うので、止まる形.sql の表 need_ask_text の決まった文から作る(規約集 skill-db の規則3-1)
-// 道具の版は、材料の skill-tools-package.json と同じ。ここにない道具は、版を付けずに入れる
+// ないときは、「import がない」と読み違えないように、足りないツールの名前と、入れてよいかを 1 回だけ聞く質問を出して止める(終了コード 3)。質問と選択肢の文は、全部の前提ツールに同じ文を使うので、止まる形.sql の表 need_ask_text の決まった文から作る(規約集 skill-db の規則3-1)
+// ツールの版は、材料の skill-tools-package.json と同じ。ここにないツールは、版を付けずに入れる
 const TOOL_VERSION = { ajv: '8.20.0', 'ajv-formats': '3.0.1', 'ajv-keywords': '5.1.0', kuromojin: '3.0.1', typescript: '5.9.3' };
 const fillAsk = (text, value) => text.replace(/<(入れるツール|入れるコマンド|入る先のフォルダ)>/g, (m, k) => value[k]).replace(/<Windows の winget[^>]*>/, '');
 export function askTool(tools) {
@@ -686,9 +686,9 @@ export function askTool(tools) {
   return [line('質問: '), line('- インストールする').replace('→ 3。', '→ 上のコマンドを AI が実行し、そのまま続ける。').replace('このスキルの続きの step の実行に', 'この作業の続きに'), line('- やめる').replace(/ユーザーが次にすること: .*$/, 'DB も書き出しも、直す前のまま。'),
     `インストールしたあとは、止まったコマンドを、同じ引数で${given ? '' : `、環境変数 SKILL_DATA_CHECK_TOOLS="${dir}" を付けて`}動かして続ける。`].join('\n');
 }
-export class MissingTool extends Error { constructor(tool) { const tools = [tool].flat(); super(`足りない道具: ${tools.join('、')}\n${askTool(tools)}`); this.tool = tools[0]; this.tools = tools; } }
+export class MissingTool extends Error { constructor(tool) { const tools = [tool].flat(); super(`足りないツール: ${tools.join('、')}\n${askTool(tools)}`); this.tool = tools[0]; this.tools = tools; } }
 let TS = null; const seenScripts = new Map(); const freshReads = new Map(); const readKey = (rel, text) => sha(Buffer.from(`${path.extname(rel)}\n${text}`));
-// 名前を渡した道具のうち、ない物の全部を、1 回の質問にまとめて出して止まる
+// 名前を渡したツールのうち、ない物の全部を、1 回の質問にまとめて出して止まる
 export const needTools = (tools) => { const req = createRequire(path.join(process.env.SKILL_DATA_CHECK_TOOLS ?? '/run/current-system/sw/share/skill-tools', 'package.json')); const none = tools.filter((t) => { try { req.resolve(t); return false; } catch { return true; } }); if (none.length) throw new MissingTool(none); };
 export const loadTypeScript = () => { if (TS) return TS; const base = process.env.SKILL_DATA_CHECK_TOOLS ?? '/run/current-system/sw/share/skill-tools'; try { TS = createRequire(path.join(base, 'package.json'))('typescript'); } catch { throw new MissingTool('typescript'); } return TS; };
 // 表 script_read の行を、このコマンドの控えに読む
@@ -964,7 +964,7 @@ export function buildSkillFiles(db, name) {
   const out = new Map(); const r = db.prepare('SELECT form FROM skill WHERE name = ?').get(name).form !== ETC ? renderSkill(db, name) : null;
   const made = { 'SKILL.md': 'skillMd', [FLOW_PATH]: 'flowMd', [COND_PATH]: 'condMd', [GUIDE_PATH]: 'guideMd' };
   for (const f of q(db, 'SELECT f.path, f.source, f.component, p.templated, c.body FROM skill_file f LEFT JOIN component p ON p.name = f.component LEFT JOIN content_body c ON c.hash = p.hash WHERE f.skill = ?', name)) {
-    if (f.source === 'ほかの道具が作る') { const g = db.prepare('SELECT html FROM guide_build WHERE skill = ?').get(name); if (g) out.set(f.path, Buffer.from(g.html)); continue; } // guide.html は、案内を作る道具が作って、表 guide_build に入れた中身を返す(まだ作っていないときは、返さない)
+    if (f.source === 'ほかのスクリプトが作る') { const g = db.prepare('SELECT html FROM guide_build WHERE skill = ?').get(name); if (g) out.set(f.path, Buffer.from(g.html)); continue; } // guide.html は、案内を作るスクリプトが作って、表 guide_build に入れた中身を返す(まだ作っていないときは、返さない)
     if (f.source === '部品') { out.set(f.path, componentBody(db, name, f.component, f.body, f.templated)); continue; }
     if (f.path === CERT_PATH) { const c = certJson(db, name); if (c != null) out.set(f.path, Buffer.from(c)); continue; } // 認定.json は、検査の状態のビューから作る
     const body = r[made[f.path]]; if (body == null) throw new Error(`${name}: 組み立てるファイル ${f.path} の元の行がない`);

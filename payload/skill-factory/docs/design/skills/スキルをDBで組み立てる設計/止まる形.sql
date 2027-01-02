@@ -3,25 +3,25 @@
 -- この決まりには、取り込みの間の例外(legacy_load)と、前からある違反の一覧(violation_known)の例外がない。
 
 -- 1. 必要な物の表。入れるコマンドは、ここと表 tool、tool_host だけに置く。
--- 道具(tool が NULL でない行)の見方と入れ方は、表 tool、tool_probe、tool_host だけが持つ。ここには書けない。読むのはビュー need_item_all。
+-- ツール(tool が NULL でない行)の見方と入れ方は、表 tool、tool_probe、tool_host だけが持つ。ここには書けない。読むのはビュー need_item_all。
 -- tool の行は、スキルの取り込みのときに入るので、外部キーにはできない(空の DB では、指す先がない)。
 CREATE TABLE need_item (
   name TEXT NOT NULL PRIMARY KEY CHECK (length(trim(name)) > 0),
   kind TEXT NOT NULL CHECK (kind IN ('コマンド', 'パッケージ', 'ブラウザ', '書体', '版')),
-  tool TEXT CHECK (tool IS NULL OR tool = name),            -- 表 tool の名前。道具でない物は NULL
-  probe TEXT CHECK (length(trim(probe)) > 0),                -- 有無の見方(動かすコマンドか、見るファイル)。道具でない物だけが持つ
-  install TEXT CHECK (length(trim(install)) > 0),            -- 入れるコマンド。道具でない物だけが持つ
+  tool TEXT CHECK (tool IS NULL OR tool = name),            -- 表 tool の名前。ツールでない物は NULL
+  probe TEXT CHECK (length(trim(probe)) > 0),                -- 有無の見方(動かすコマンドか、見るファイル)。ツールでない物だけが持つ
+  install TEXT CHECK (length(trim(install)) > 0),            -- 入れるコマンド。ツールでない物だけが持つ
   CHECK ((tool IS NULL) = (probe IS NOT NULL)), CHECK ((tool IS NULL) = (install IS NOT NULL))
 ) STRICT, WITHOUT ROWID;
 CREATE TRIGGER need_item_tool_insert BEFORE INSERT ON need_item WHEN NEW.tool IS NULL AND EXISTS (SELECT 1 FROM tool t WHERE t.name = NEW.name)
-BEGIN SELECT RAISE(ABORT, '表 tool にある道具の見方と入れ方は、必要な物の表に書けない'); END;
+BEGIN SELECT RAISE(ABORT, '表 tool にあるツールの見方と入れ方は、必要な物の表に書けない'); END;
 CREATE TRIGGER need_item_tool_update BEFORE UPDATE ON need_item WHEN NEW.tool IS NULL AND EXISTS (SELECT 1 FROM tool t WHERE t.name = NEW.name)
-BEGIN SELECT RAISE(ABORT, '表 tool にある道具の見方と入れ方は、必要な物の表に書けない'); END;
+BEGIN SELECT RAISE(ABORT, '表 tool にあるツールの見方と入れ方は、必要な物の表に書けない'); END;
 CREATE TRIGGER tool_need_item_insert BEFORE INSERT ON tool WHEN EXISTS (SELECT 1 FROM need_item i WHERE i.name = NEW.name AND i.tool IS NULL)
 BEGIN SELECT RAISE(ABORT, '必要な物の表が、同じ名前の物の見方と入れ方を持っている'); END;
 CREATE TRIGGER tool_need_item_update BEFORE UPDATE OF name ON tool WHEN EXISTS (SELECT 1 FROM need_item i WHERE i.name = NEW.name AND i.tool IS NULL)
 BEGIN SELECT RAISE(ABORT, '必要な物の表が、同じ名前の物の見方と入れ方を持っている'); END;
--- 必要な物の全部。1 行が 1 つの物。道具の見方と入れ方は、表 tool と tool_host から読む。
+-- 必要な物の全部。1 行が 1 つの物。ツールの見方と入れ方は、表 tool と tool_host から読む。
 CREATE VIEW need_item_all AS SELECT i.name, i.kind,
   CASE WHEN i.tool IS NULL THEN i.probe WHEN t.class = '前提' THEN t.check_command ELSE (SELECT group_concat('node_modules/' || p.tool || '/' || p.probe, ' / ' ORDER BY p.probe) FROM tool_probe p WHERE p.tool = i.tool) END AS probe,
   CASE WHEN i.tool IS NULL THEN i.install WHEN t.class = '前提' THEN (SELECT group_concat(h.manager || ': ' || h.package, ' / ' ORDER BY h.os) FROM tool_host h WHERE h.tool = i.tool) WHEN t.name IS NOT NULL THEN 'npm install --prefix <ツールのフォルダ> ' || t.name || '@' || t.version END AS install
@@ -37,11 +37,11 @@ INSERT INTO need_item(name, kind, tool, probe, install) VALUES
   ('playwright', 'パッケージ', 'playwright', NULL, NULL),
   ('chromium', 'ブラウザ', NULL, '@playwright/browser-chromium の本体のファイル', 'npm install --prefix <ツールのフォルダ> @playwright/browser-chromium'),
   ('ajv', 'パッケージ', 'ajv', NULL, NULL),
-  ('lint の道具', 'パッケージ', NULL, 'node_modules/.bin の lint のコマンド', 'npm install'),
+  ('lint のパッケージ', 'パッケージ', NULL, 'node_modules/.bin の lint のコマンド', 'npm install'),
   ('依存のパッケージ', 'パッケージ', NULL, 'node_modules/', 'npm ci'),
   ('日本語の書体', '書体', NULL, 'fc-list :lang=ja', 'apt install fonts-noto-cjk(macOS と Windows は、OS が持つ)');
 INSERT INTO need_alias(alias, item) VALUES ('node.js', 'node'), ('nodejs', 'node'), ('engines', 'node の版'), ('npx', 'npm'), ('playwright-core', 'playwright'), ('プレイライト', 'playwright'), ('chrome', 'chromium'), ('クロミウム', 'chromium'), ('ブラウザ', 'chromium'), ('browser', 'chromium'),
-  ('フォント', '日本語の書体'), ('書体', '日本語の書体'), ('font', '日本語の書体'), ('fonts', '日本語の書体'), ('前提ツール', 'node'), ('前提の道具', 'node'), ('必要なツール', 'node'), ('必要な道具', 'node'), ('必要なソフト', 'node'), ('node_modules', '依存のパッケージ'), ('依存パッケージ', '依存のパッケージ'), ('lint', 'lint の道具'), ('ランタイム', 'node'), ('合う版', 'node の版'), ('版の合う', 'node の版');
+  ('フォント', '日本語の書体'), ('書体', '日本語の書体'), ('font', '日本語の書体'), ('fonts', '日本語の書体'), ('前提ツール', 'node'), ('必要なツール', 'node'), ('必要なソフト', 'node'), ('node_modules', '依存のパッケージ'), ('依存パッケージ', '依存のパッケージ'), ('lint', 'lint のパッケージ'), ('ランタイム', 'node'), ('合う版', 'node の版'), ('版の合う', 'node の版');
 -- 語。どれも、本文を小文字にし、空白と引用符と + を除いてから(how が 字)か、記号と助詞で区切ってから(how が 語)比べる
 CREATE TABLE need_word (word TEXT NOT NULL, class TEXT NOT NULL CHECK (class IN ('強い', '弱い', 'ない', '不足', '止まる', '調べる', '終わる', '出す')), how TEXT NOT NULL CHECK (how IN ('字', '語')), PRIMARY KEY (word, class)) STRICT, WITHOUT ROWID;
 INSERT INTO need_word(word, class, how) VALUES
@@ -69,7 +69,7 @@ INSERT INTO stop_reason VALUES (1, '動作が失敗した'), (2, '決まらな�
 CREATE TRIGGER stop_reason_closed_insert BEFORE INSERT ON stop_reason BEGIN SELECT RAISE(ABORT, '中止の理由の一覧は閉じている。今ある番号から選ぶ'); END;
 CREATE TRIGGER stop_reason_closed_update BEFORE UPDATE ON stop_reason BEGIN SELECT RAISE(ABORT, '中止の理由の一覧は閉じている。今ある番号から選ぶ'); END;
 CREATE TRIGGER stop_reason_closed_delete BEFORE DELETE ON stop_reason BEGIN SELECT RAISE(ABORT, '中止の理由の一覧は閉じている。今ある番号から選ぶ'); END;
--- 「入れてよいかを聞く step」。形で決める: ユーザー確認で、質問が道具を入れることを聞き、入れる選択肢が別の step へ進み、やめる選択肢が中止になる
+-- 「入れてよいかを聞く step」。形で決める: ユーザー確認で、質問がツールを入れることを聞き、入れる選択肢が別の step へ進み、やめる選択肢が中止になる
 CREATE VIEW need_ask AS SELECT s.skill, s.step_key, y.target_step_key AS install_step, z.line_seq AS no_seq FROM step s
   JOIN step_question_all q ON q.skill = s.skill AND q.step_key = s.step_key JOIN step_choice_all y ON y.skill = s.skill AND y.step_key = s.step_key AND y.target = 'step' AND y.name GLOB '*インストール*'
   JOIN step_choice_all z ON z.skill = s.skill AND z.step_key = s.step_key AND z.target = '中止'
@@ -170,7 +170,7 @@ CREATE VIEW need_close AS WITH RECURSIVE k AS MATERIALIZED (SELECT DISTINCT item
   c AS (SELECT component, line, item, word, pre, far, own, substr(pre, CASE WHEN instr(pre, '。') > 0 THEN instr(pre, '。') + 1 WHEN instr(pre, '","') > 0 THEN instr(pre, '","') + 3 ELSE 1 END) AS p, substr(post, 1, min(iif(instr(post, '。') > 0, instr(post, '。'), 40), iif(instr(post, '","') > 0, instr(post, '","'), 40))) AS q FROM b)
 SELECT DISTINCT component, line, item FROM c WHERE NOT (word GLOB '*[a-z0-9]' AND far GLOB '[a-z_/-]*') AND NOT (word GLOB '[a-z0-9]*' AND pre GLOB '*[a-z0-9_./-]')
   AND NOT (word = 'node' AND far GLOB '*.[mc]js*' AND substr(far, 1, instr(far, 'js')) NOT GLOB '*[がをはも、。,]*') AND NOT (word = 'node' AND far GLOB '*.js*' AND substr(far, 1, instr(far, '.js')) NOT GLOB '*[がをはも、。,]*')
-  AND NOT (q GLOB 'の?*' AND q NOT GLOB 'の本体*' AND q NOT GLOB 'の版*' AND q NOT GLOB 'のコマンド*' AND q NOT GLOB 'の道具*' AND q NOT GLOB 'のパッケージ*' AND q NOT GLOB 'の起動*' AND q NOT GLOB 'の導入*' AND q NOT GLOB 'のインストール*')
+  AND NOT (q GLOB 'の?*' AND q NOT GLOB 'の本体*' AND q NOT GLOB 'の版*' AND q NOT GLOB 'のコマンド*' AND q NOT GLOB 'のツール*' AND q NOT GLOB 'のパッケージ*' AND q NOT GLOB 'の起動*' AND q NOT GLOB 'の導入*' AND q NOT GLOB 'のインストール*')
   -- 名前が、足りない物でない形: 章の名前の引用、「<名前>を持つ<別の物>」、「<名前>を入れられる…ファイルがない」、聞いて入れる章を行う文、ほかのスキルを流す文(理由 5。スキルの名前は、表 skill の行だけ)
   AND NOT (pre GLOB '*章「##' AND far GLOB '」*') AND NOT q GLOB 'を持つ*' AND NOT q GLOB 'を入れられる*ファイルがない*' AND NOT pre GLOB '*聞いて入れる」で、*'
   AND NOT (pre GLOB '*を流して' AND EXISTS (SELECT 1 FROM skill s WHERE instr(c.own, 'スキル' || s.name || 'を流して' || c.word) > 0))
@@ -200,7 +200,7 @@ WITH s AS MATERIALIZED (SELECT x.*, replace(replace(replace(replace(replace(repl
   c AS MATERIALIZED (SELECT n.*, coalesce(p.owner_skill, '(共通)') AS skill, (SELECT group_concat(DISTINCT k.item) FROM k WHERE instr(n.tok, k.tok) > 0) AS item, r.near FROM need_scan n LEFT JOIN (SELECT component, line, group_concat(DISTINCT item) AS near FROM need_close GROUP BY 1, 2) r ON r.component = n.component AND r.line = n.line JOIN component p ON p.name = n.component WHERE (n.own_stop OR n.own_strong OR n.own_check) AND NOT EXISTS (SELECT 1 FROM need_ask_text f WHERE f.text = trim(n.text)))
 SELECT '必要な物がないときに、聞かずに止まる(本文)' AS rule, skill, place AS path, seq AS line, body AS text, item FROM (SELECT s.*, (SELECT group_concat(DISTINCT k.item) FROM k WHERE instr(s.t, k.tok) > 0) AS item, EXISTS (SELECT 1 FROM need_word w WHERE w.class = '強い' AND ((w.how = '字' AND instr(s.o, w.word) > 0) OR (w.how = '語' AND instr(s.t, w.word) > 0))) AS strong, EXISTS (SELECT 1 FROM need_word w WHERE w.class = '弱い' AND ((w.how = '字' AND instr(CASE WHEN s.o GLOB '*終了コードが0でな*' THEN replace(iif(s.o GLOB '*通信の許可に*を追加し*', replace(s.o, '追加し', ''), s.o), '入れられな', '') ELSE s.o END, w.word) > 0) OR (w.how = '語' AND instr(s.t, w.word) > 0))) AS weak, EXISTS (SELECT 1 FROM need_word w WHERE w.class = 'ない' AND ((w.how = '字' AND instr(s.o, w.word) > 0) OR (w.how = '語' AND instr(s.t, w.word) > 0))) AS lack FROM s) WHERE strong OR (item IS NOT NULL AND (weak OR lack))
 UNION ALL SELECT '必要な物がないときに、聞かずに止まる(ファイル)', skill, component, line, text, coalesce(near, item) FROM c WHERE own_stop AND (near IS NOT NULL OR own_strong)
-UNION ALL SELECT '入れ方の文が、必要な物の表と共通の step の外にある', skill, component, line, text, item FROM c WHERE own_strong AND NOT own_stop AND component NOT IN ('shared/共通/references/前提ツールの入れ方.md', 'shared/共通/scripts/shared/確かめる.mjs', 'shared/共通/scripts/shared/まとめ.sql/道具の版.sql')
+UNION ALL SELECT '入れ方の文が、必要な物の表と共通の step の外にある', skill, component, line, text, item FROM c WHERE own_strong AND NOT own_stop AND component NOT IN ('shared/共通/references/前提ツールの入れ方.md', 'shared/共通/scripts/shared/確かめる.mjs', 'shared/共通/scripts/shared/まとめ.sql/前提ツールの版.sql')
 UNION ALL SELECT '必要な物を調べて、聞かずに終了コードで止まる', skill, component, line, text, item FROM c WHERE own_check AND item IS NOT NULL AND near IS NULL AND NOT own_strong AND NOT EXISTS (SELECT 1 FROM skill s WHERE instr(c.own, 'スキル' || s.name || 'を流して') > 0);
 -- 理由の番号がない中止
 CREATE VIEW stop_unnumbered AS SELECT x.skill, x.place, x.seq, x.body FROM stop_site x WHERE NOT EXISTS (SELECT 1 FROM stop_use u WHERE u.skill = x.skill AND u.place = x.place AND u.key = x.key)
@@ -257,7 +257,7 @@ CREATE VIEW need_call AS WITH p AS MATERIALIZED (SELECT c.name, coalesce(c.owner
     FROM component c JOIN content_body b ON b.hash = c.hash WHERE c.name NOT GLOB '*.schema.json' AND c.name NOT GLOB '*package-lock.json' AND NOT EXISTS (SELECT 1 FROM need_test_part t WHERE t.component = c.name) AND NOT EXISTS (SELECT 1 FROM need_gate_part g WHERE g.component = c.name)),
   l AS MATERIALIZED (SELECT p.name, p.skill, p.ext, j.key + 1 AS line, j.value AS text, replace(replace(replace(replace(lower(j.value), ' ', ''), char(9), ''), char(13), ''), '"', '''') AS o FROM p, json_each('[' || replace(json_quote(replace(p.body, char(10), char(57344))), char(57344), '","') || ']') j WHERE p.ext IS NOT NULL AND trim(j.value) <> '' AND ltrim(j.value) NOT GLOB '//*' AND ltrim(j.value) NOT GLOB '[*] *' AND ltrim(j.value) NOT GLOB '--*' AND NOT (p.ext = 'sh' AND ltrim(j.value) GLOB '#*'))
 SELECT skill, name AS component, line, text FROM l WHERE CASE ext
-  -- シェルのスクリプトは、道具を直に起動するので、どの行も通さない
+  -- シェルのスクリプトは、ツールを直に起動するので、どの行も通さない
   WHEN 'sh' THEN 1
   WHEN 'js' THEN
     -- 終了コードだけで止まる(同じ行に、そのまま書いた文がない)
@@ -273,7 +273,7 @@ SELECT skill, name AS component, line, text FROM l WHERE CASE ext
 -- 必要な物の名前か語があっても、止まらない文の形。1 文だけの行で、止まる語がなく、行の全部がこの形に合うときだけ通す
 CREATE TABLE need_go_shape (shape TEXT NOT NULL PRIMARY KEY) STRICT, WITHOUT ROWID;
 INSERT INTO need_go_shape VALUES ('環境変数[a-z]*に、*のパスを入れる。'), ('*の節がないときは、節の見出しだけを書く。'), ('依頼に「*」がないときは、「記録なし」と書く。'), ('*がないときは、npminstallを行うかをstep*で聞く。'), ('*がない環境では、*の確かめを飛ばし、飛ばしたことを報告に書く。'), ('*に要素がないときは、「なし」と書く。');
--- 道具を入れるのでなく、値を書き込む先。この語を除いた残りに、必要な物の名前も、入れる、足りないの語もないときだけ通す
+-- ツールを入れるのでなく、値を書き込む先。この語を除いた残りに、必要な物の名前も、入れる、足りないの語もないときだけ通す
 CREATE TABLE need_put (phrase TEXT NOT NULL PRIMARY KEY) STRICT, WITHOUT ROWID;
 INSERT INTO need_put VALUES ('.txtに入れてから'), ('依頼の文に入れてから'), ('テスト用のdbに入れてから');
 CREATE TRIGGER need_go_shape_closed_insert BEFORE INSERT ON need_go_shape BEGIN SELECT RAISE(ABORT, '止まらない文の形の一覧は閉じている'); END;
@@ -289,7 +289,7 @@ UNION SELECT x.skill, x.place, x.seq, x.body FROM x JOIN need_put p ON instr(x.o
 CREATE TABLE need_read (
   rule TEXT NOT NULL REFERENCES need_rule(rule) CHECK (rule NOT IN ('中止の所に、理由の番号がない', '読んで通した行が、もう当たらない')),
   skill TEXT NOT NULL CHECK (length(skill) > 0), place TEXT NOT NULL CHECK (length(place) > 0), body TEXT NOT NULL CHECK (length(body) > 0), times INTEGER NOT NULL CHECK (times > 0),
-  kind TEXT NOT NULL CHECK (kind IN ('道具の話でない止まり', '聞いて入れる流れの中の行', '入れたあとも動かないときの止まり', 'ユーザーが「やめる」を選んだときの止まり', '引数か入力の誤り', 'Node に付いている部品だけを使う', '前提ツールを使う行(ないときは、聞く step へ進む)', '説明の行(止まらない)')),
+  kind TEXT NOT NULL CHECK (kind IN ('前提ツールの話でない止まり', '聞いて入れる流れの中の行', '入れたあとも動かないときの止まり', 'ユーザーが「やめる」を選んだときの止まり', '引数か入力の誤り', 'Node に付いている部品だけを使う', '前提ツールを使う行(ないときは、聞く step へ進む)', '説明の行(止まらない)')),
   reason TEXT NOT NULL CHECK (length(trim(reason, ' 　' || char(9, 10, 13))) > 0), reader TEXT NOT NULL CHECK (reader = '進行役' OR reader GLOB '雲-[0-9]*' AND substr(reader, 3) NOT GLOB '*[^0-9]*'),
   PRIMARY KEY (rule, skill, place, body)
 ) STRICT, WITHOUT ROWID;

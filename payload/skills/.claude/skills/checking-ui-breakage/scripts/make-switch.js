@@ -585,7 +585,7 @@ async function main(argv) {
   if (ti < 0 || !argv[ti + 1] || (ci >= 0 && !argv[ci + 1])) { process.stderr.write(`使い方: node make-switch.js --tmp <一時フォルダ> [--cwd <基準のフォルダ>]\n${止まる文('make-switch.js の引数の形が違う。', 'SKILL.md の step のコマンドの形で実行し直す。')}\n`); return 2; }
   const tmp = argv[ti + 1];
   try {
-    // 道具がないことを、対象のファイルの外れと取り違えないように、読む前に確かめる
+    // パッケージがないことを、対象のファイルの外れと取り違えないように、読む前に確かめる
     await lexer();
     await parse5();
     const r = await run({ tmp, cwd: ci >= 0 ? argv[ci + 1] : undefined });

@@ -66,7 +66,7 @@ CREATE VIEW 行 AS SELECT n, id,
   OR regexp('仮-\d+', coalesce(全部の語('データ: (.+)。\s*$', pre) ->> 0, '')) AS undecided
 FROM 前提;
 CREATE VIEW 提案 AS SELECT x.key AS n, coalesce(CAST(json_extract(x.value, '$.ID') AS TEXT), 'undefined') AS id FROM 元, json_each(CASE WHEN json_type(元.m, '$."テストケースの修正の提案"') = 'array' THEN json_extract(元.m, '$."テストケースの修正の提案"') ELSE '[]' END) AS x
-  WHERE x.type = 'object' AND (instr(coalesce(json_extract(x.value, '$."根拠"'), ''), 'テストケースの手順を、この e2e の道具ではそのまま行えない') = 1 OR instr(coalesce(json_extract(x.value, '$."根拠"'), ''), 'テストケースが画面の URL を決めていない') = 1);
+  WHERE x.type = 'object' AND (instr(coalesce(json_extract(x.value, '$."根拠"'), ''), 'テストケースの手順を、この e2e のパッケージではそのまま行えない') = 1 OR instr(coalesce(json_extract(x.value, '$."根拠"'), ''), 'テストケースが画面の URL を決めていない') = 1);
 CREATE VIEW 実行しない AS SELECT id, min(g * 1000000 + n) AS k FROM (SELECT 1 AS g, n, id FROM 提案 UNION ALL SELECT 2, n, id FROM 行 WHERE undecided) GROUP BY id;
 CREATE VIEW 実行する AS SELECT n, id FROM 行 WHERE id NOT IN (SELECT id FROM 実行しない);
 CREATE VIEW 順 AS
@@ -234,10 +234,10 @@ CREATE TABLE 道 AS SELECT 場, o, CASE WHEN json_type(o, '$.ID') IS 'text' AND 
 INSERT INTO 外れ SELECT 場, 'パス「' || coalesce(o ->> '$."パス"', 'undefined') || '」が cases/' || s || '/' || s || '-<ID>.e2e.ts の形でない', 'パスを「' || coalesce(want, 'cases/' || s || '/' || s || '-<ID>.e2e.ts') || '」にする' FROM 道 WHERE want IS NULL OR (o ->> '$."パス"') IS NOT want;
 INSERT INTO 外れ SELECT 場, '全文が空でない文字でない', 'テストのファイルの全文を、リファレンス references/書くファイルの形.md の「テストのファイルの雛形」の章の形で書く' FROM 道 WHERE json_type(o, '$."全文"') IS NOT 'text' OR 空か(o ->> '$."全文"');
 CREATE TABLE 根拠の頭(s TEXT);
-INSERT INTO 根拠の頭 VALUES ('テストケースの手順を、この e2e の道具ではそのまま行えない'), ('テストケースが画面の URL を決めていない');
+INSERT INTO 根拠の頭 VALUES ('テストケースの手順を、この e2e のパッケージではそのまま行えない'), ('テストケースが画面の URL を決めていない');
 INSERT INTO 外れ SELECT 場, 'ID「' || coalesce(id, 'undefined') || '」が実行しない行にない', 'その ID を実行しない行に追加するか、提案を外す' FROM 組 WHERE n = '実行しない行の提案' AND (id IS NULL OR id NOT IN (SELECT id FROM 飛 WHERE id IS NOT NULL));
 INSERT INTO 外れ SELECT 場, x.column1 || 'が空でない文字でない', x.column1 || 'を書く' FROM 組, (VALUES ('元の文'), ('直す案'), ('根拠')) x WHERE n = '実行しない行の提案' AND (json_type(o, '$."' || x.column1 || '"') IS NOT 'text' OR 空か(o ->> ('$."' || x.column1 || '"')));
-INSERT INTO 外れ SELECT 場, '根拠が「テストケースの手順を、この e2e の道具ではそのまま行えない」か「テストケースが画面の URL を決めていない」で始まらない', '根拠を「テストケースの手順を、この e2e の道具ではそのまま行えない」か「テストケースが画面の URL を決めていない」で始め、そのあとに理由を括弧で添える'
+INSERT INTO 外れ SELECT 場, '根拠が「テストケースの手順を、この e2e のパッケージではそのまま行えない」か「テストケースが画面の URL を決めていない」で始まらない', '根拠を「テストケースの手順を、この e2e のパッケージではそのまま行えない」か「テストケースが画面の URL を決めていない」で始め、そのあとに理由を括弧で添える'
   FROM 組 WHERE n = '実行しない行の提案' AND json_type(o, '$."根拠"') IS 'text' AND NOT 空か(o ->> '$."根拠"') AND NOT EXISTS (SELECT 1 FROM 根拠の頭 WHERE substr(o ->> '$."根拠"', 1, length(s)) = s);
 CREATE TABLE 部 AS SELECT '部品[' || k || '](' || coalesce(o ->> '$."パス"', 'パスなし') || ')' AS 場, o, o ->> '$."パス"' AS p FROM 行 WHERE n = '部品';
 INSERT INTO 外れ SELECT 場, 'パス「' || coalesce(p, 'undefined') || '」が、持ち主がプロジェクトで、このスキルが作るか書き換える置き場にない', 'パスを、このスキルが改造してよいプロジェクトの部品の、e2e のフォルダからのパスにする'
@@ -1464,7 +1464,7 @@ INSERT INTO 違 SELECT c, n, 4, 0, p || ': run.errors が ' || (v ->> '$."誤り
 -- ── 条件 2、4、6: rows ──
 CREATE TABLE 元 AS SELECT x.key AS i, x.value ->> '$.ID' AS id, x.value ->> '$."仮"' AS 仮, x.value AS v FROM a, json_each(a.j, '$."元の行"') x;
 CREATE TABLE 案 AS SELECT x.key AS n, x.value ->> '$.ID' AS id, x.value ->> '$."元の文"' AS f, x.value ->> '$."直す案"' AS t, x.value ->> '$."根拠"' AS why, x.value ->> '$."承認"' AS ok FROM a, json_each(a.j, '$."案"') x;
-CREATE VIEW 実行しない根拠 AS SELECT value AS w FROM json_each('["テストケースの手順を、この e2e の道具ではそのまま行えない","テストケースが画面の URL を決めていない"]');
+CREATE VIEW 実行しない根拠 AS SELECT value AS w FROM json_each('["テストケースの手順を、この e2e のパッケージではそのまま行えない","テストケースが画面の URL を決めていない"]');
 CREATE TABLE 飛 AS SELECT id FROM 元 WHERE 仮 UNION SELECT value FROM a, json_each(a.j, '$."保留にした行"') WHERE value IN (SELECT id FROM 元)
   UNION SELECT 案.id FROM 案 WHERE EXISTS (SELECT 1 FROM 実行しない根拠 WHERE substr(案.why, 1, length(w)) = w) AND 案.id IN (SELECT id FROM 元);
 CREATE TABLE ファ AS SELECT x.key AS n, x.value AS f FROM a, json_each(a.j, '$."ファイル"') x, m
@@ -1704,7 +1704,7 @@ CREATE TABLE 実行 AS SELECT x.value ->> '$."順"' AS 順, x.value ->> '$."パ�
 CREATE TABLE 単 AS SELECT x.key AS id, x.value ->> '$."パス"' AS p, x.value ->> '$."ない"' AS ない, x.value ->> '$."誤り"' AS 誤り, x.value -> '$."結果"' AS 結 FROM a, json_each(a.j, '$."単体"') x;
 CREATE TABLE 外項 AS SELECT x.key AS id, x.value ->> '$."外した"' AS 外, (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(x.value, '$."指摘"')) AS 指 FROM a, json_each(a.j, '$."外した項目"') x;
 -- 実行しない行の理由(欄「保留にした行」が先、次に提案の根拠、次に仮の番号)
-CREATE TABLE 飛 AS SELECT c.id, coalesce((SELECT 理 FROM 保留行 h WHERE h.id = c.id), (SELECT w.value FROM json_each('["テストケースの手順を、この e2e の道具ではそのまま行えない","テストケースが画面の URL を決めていない"]') w
+CREATE TABLE 飛 AS SELECT c.id, coalesce((SELECT 理 FROM 保留行 h WHERE h.id = c.id), (SELECT w.value FROM json_each('["テストケースの手順を、この e2e のパッケージではそのまま行えない","テストケースが画面の URL を決めていない"]') w
     WHERE EXISTS (SELECT 1 FROM 案 WHERE 案.id = c.id AND substr(案.why, 1, length(w.value)) = w.value) ORDER BY w.key LIMIT 1),
   (SELECT CASE WHEN json_array_length(coalesce(f.o -> '$."前提条件"."実施する利用者"."仮の番号"', '[]')) > 0 OR json_array_length(coalesce(f.o -> '$."前提条件"."事前のデータ"."仮の番号"', '[]')) > 0
     THEN 'テストケースが利用者かデータを決めていない' END FROM 件 f WHERE f.id = c.id ORDER BY f.i LIMIT 1)) AS 理 FROM (SELECT DISTINCT id FROM 件) c;

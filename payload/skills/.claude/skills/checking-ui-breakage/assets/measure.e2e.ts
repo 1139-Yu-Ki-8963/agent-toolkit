@@ -27,7 +27,7 @@ test('点検用の行を入れて画面を測る', { session: SESSION }, async (
     addEventListener('error', (e) => (window as any).__worstCaseErrors.push(String(e.message)));
     addEventListener('unhandledrejection', (e) => (window as any).__worstCaseErrors.push(String(e.reason)));
   });
-  // E2E の道具の引数に undefined を入れない。
+  // E2E のパッケージの引数に undefined を入れない。
   const page = { evaluate: (fn: any, arg?: any) => (arg === undefined ? browser.evaluate(fn) : browser.evaluate(fn, arg)) };
   // 絞り込みの欄がない画面と、点検用の行が絞り込みの欄が探す列に識別用の文字を持たない画面(識別用の文字を入れる列がなく、その列が項目の列)は、識別用の文字を持つ行だけを画面に出せない。画面に出る子の表の行がほかにあるときは、識別用の文字を持つ行だけが画面に要る 0 件と 1 件の状態を、測らずに「作れない」として rejected に置く。
   await markColumnOf(svc);

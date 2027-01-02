@@ -120,7 +120,7 @@ CREATE TABLE 頭 AS SELECT ifnull((SELECT iif(substr(h, -1) = '/', substr(h, 1, 
 CREATE TABLE 道筋 AS SELECT row_number() OVER (ORDER BY 順, t.key) n, t.value t FROM (SELECT min(欄.i * 1000 + e.key) 順, e.value ->> '$.source.file' f FROM 欄, json_each(v, '$.evidence') e WHERE regexp('道筋|ルート', 名) AND 名 <> '公開パスの頭' AND ifnull(e.value ->> '$.source.file', '') <> '' GROUP BY f), 引,
   json_each(分ける(全文(CASE WHEN ファイルか(道(案件, f)) THEN 道(案件, f) WHEN ファイルか(道(案件, 'e2e/' || f)) THEN 道(案件, 'e2e/' || f) END), '\r?\n')) t;
 CREATE TABLE 画面 AS SELECT CAST(substr(名前, 3) AS INTEGER) s, 値 p, CASE WHEN h <> '' AND (値 = h OR substr(値, 1, length(h) + 1) = h || '/') THEN ifnull(nullif(substr(値, length(h) + 1), ''), '/') ELSE 値 END 素 FROM 値, 頭 WHERE regexp('^画面\d+$', 名前);
--- 探す鍵。道筋の定義の行からは、引用符で囲んだページとファイルの名前を、文書での書き方に合わせて、拡張子と相対パスの頭を除いて取り出す。「/」も拡張子もない語は、道具の設定の値と見分けられないので除く
+-- 探す鍵。道筋の定義の行からは、引用符で囲んだページとファイルの名前を、文書での書き方に合わせて、拡張子と相対パスの頭を除いて取り出す。「/」も拡張子もない語は、コマンドの設定の値と見分けられないので除く
 CREATE TABLE 鍵 AS SELECT s, 1 類, 0 順, '画面のパス' 種類, p 値 FROM 画面 UNION ALL SELECT s, 2, 0, '公開のパスの頭を除いたパス', 素 FROM 画面 WHERE 素 <> p;
 INSERT INTO 鍵 SELECT s, 3, min(順), '道筋の定義の名前', 値 FROM (SELECT s, n * 10000 + w.key * 2 + b.key 順, b.value 値 FROM (SELECT s, 素, n, t FROM 画面, 道筋 WHERE instr(t, 素) > 0), json_each(全部の語('[''"`]([^''"`\s]+)[''"`]', t)) w, json_each(全部の語('^(?:\.{1,2}/)*(?:@/)?(.*?)(?:\.[A-Za-z0-9]+)?$', w.value)) x, json_each(json_array(x.value, 全部の語('[^/]*$', x.value) ->> 0)) b
   WHERE w.value NOT IN (素, '/') AND regexp('[A-Za-z0-9]', w.value) AND regexp('/|\.[A-Za-z0-9]+$', w.value) AND x.value NOT IN ('', iif(substr(素, 1, 1) = '/', substr(素, 2), 素)) AND b.value <> '') GROUP BY s, 値;

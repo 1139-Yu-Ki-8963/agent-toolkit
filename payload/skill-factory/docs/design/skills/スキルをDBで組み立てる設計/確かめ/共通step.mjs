@@ -1,6 +1,6 @@
 // 目的: 全スキルで同じ step の中身を、共通の表にまとめる(foldSteps)。直しの前には、元の表に戻す(unfoldSteps)。
 // 文の一部だけが違う行は、共通の文に ⟦値の名前⟧ を置き、step ごとの値を common_step_param に 1 行ずつ持つ。
-// 値は、登録済みの行だけを指す。種類は、名前の頭の語で決まる: 道具(表 tool)、物(開始時の入力、中間成果物、受け渡す値の名前)、置き場(中間成果物の置き場)、項目(物の並び)、問い(聞く step の質問の文と選択肢の文。表 step_ask)、番号(数字)。
+// 値は、登録済みの行だけを指す。種類は、名前の頭の語で決まる: ツール(表 tool)、物(開始時の入力、中間成果物、受け渡す値の名前)、置き場(中間成果物の置き場)、項目(物の並び)、問い(聞く step の質問の文と選択肢の文。表 step_ask)、番号(数字)。
 // 登録のない語が違う step は、まとめない。コマンドの名前、スクリプトの名前、終了コード、進む先の種類、推奨の選択肢、行の並びが違う step も、まとめない。
 // まとめ方は 2 段。1 段目は、名前と置き場所と地の文が同じ step。2 段目は、1 段目の組と残りの step のうち、表 step_same が同じ動作と決めた組で、違う所が全部上の変数になる step(名前と置き場所は、表 step が step ごとに持つので、違ってよい)。同じスキルの中の 2 つの step も、同じ共通の step を使う。
 // 雛形が持つ step(雛形のstep.json)は、使うスキルが 1 本もなくても、共通の表に入れる。そのため、最初の 1 本も、同じ step を持てば、共通の step を使う。
@@ -21,11 +21,11 @@ const textId = (db, text) => {
 // 文を、変わらない部分と、値の候補に分ける。偶数番目が変わらない部分、奇数番目が候補
 function split(text, isCode, tools) {
   const out = ['']; const lit = (t) => { out[out.length - 1] += t; }; const val = (t) => { out.push(t, ''); };
-  // 地の文の道具の名前。長い名前を先に当てる
+  // 地の文のツールの名前。長い名前を先に当てる
   const toolRe = new RegExp(`(?<![A-Za-z0-9@/._-])(${[...tools].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![A-Za-z0-9/_-]|\\.[A-Za-z])`);
   const prose = (t) => (tools.size ? t.split(toolRe) : [t]).forEach((x, i) => (i % 2 ? val(x) : lit(x)));
   const code = (span) => span.split(/(⟦[^⟧]*⟧|[\s/"'=:;|()]+)/).forEach((t, i, a) => {
-    if (i % 2 || !t || (i === 0 && /\s/.test(span)) || /\.(mjs|cjs|js|py|sh)$/.test(t) || t.startsWith('-') || (a[i - 2] === 'install' && !tools.has(t))) lit(t); else val(t); // install の相手は、道具の名前でなければ動きの違いにする
+    if (i % 2 || !t || (i === 0 && /\s/.test(span)) || /\.(mjs|cjs|js|py|sh)$/.test(t) || t.startsWith('-') || (a[i - 2] === 'install' && !tools.has(t))) lit(t); else val(t); // install の相手は、ツールの名前でなければ動きの違いにする
   });
   if (isCode) { code(text); return out; }
   text.split(/(`[^`]*`|「[^「」⟦⟧`]+」|⟦[^⟧]*⟧|\d+)/).forEach((t, i) => {
@@ -70,7 +70,7 @@ function splitWide(text, isCode, tools, reg, ask) {
 }
 // 候補の値の組が、どの種類の変数になるか。ならないときは null
 function kindOf(vs, group, tools) {
-  if (vs.every((v) => tools.has(v))) return '道具'; if (vs.every((v) => /^\d+$/.test(v))) return '番号';
+  if (vs.every((v) => tools.has(v))) return 'ツール'; if (vs.every((v) => /^\d+$/.test(v))) return '番号';
   const regs = group.map((s) => s.reg); if (regs.some((r) => !r)) return null; // 雛形だけの組は、スキルの物を指せない
   if (vs.every((v, i) => regs[i].names.has(v))) return '物'; if (vs.every((v, i) => regs[i].places.has(v))) return '置き場'; if (vs.every((v, i) => regs[i].list && regs[i].list.test(v) && itemsOf(regs[i], v))) return '項目';
   return null;
@@ -177,7 +177,7 @@ export function foldSteps(db) {
         const own = { skill: s.skill, step_key: s.step_key }; asked[gi].forEach((a, k) => put(db, 'step_ask', { ...own, seq: k + 1, part: a.part, text: a.text }));
         for (const [name, value] of params[gi]) {
           const kind = name.replace(/\d+$/, ''); const col = (v) => s.reg.names.get(v); if (kind === '項目') db.exec('PRAGMA defer_foreign_keys = ON');
-          put(db, 'common_step_param', { ...own, name, ...({ 道具: () => ({ tool: value }), 番号: () => ({ value }), 物: () => ({ [col(value)]: value }), 置き場: () => ({ place_of: s.reg.places.get(value) }), 問い: () => ({ ask: asked[gi].findIndex((a) => a.n === name) + 1 }), 項目: () => ({ item: 1 }) })[kind]() });
+          put(db, 'common_step_param', { ...own, name, ...({ ツール: () => ({ tool: value }), 番号: () => ({ value }), 物: () => ({ [col(value)]: value }), 置き場: () => ({ place_of: s.reg.places.get(value) }), 問い: () => ({ ask: asked[gi].findIndex((a) => a.n === name) + 1 }), 項目: () => ({ item: 1 }) })[kind]() });
           if (kind === '項目') itemsOf(s.reg, value).forEach((v, k) => put(db, 'common_step_item', { ...own, name, seq: k + 1, [col(v)]: v }));
         }
         TABLES.forEach((t, i) => s.rows[i].forEach((r, p) => {

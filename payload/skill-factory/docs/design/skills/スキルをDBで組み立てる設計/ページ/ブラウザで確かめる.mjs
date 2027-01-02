@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 const [pages, shots] = process.argv.slice(2);
 if (!pages || !shots || !fs.existsSync(path.join(pages, '公開'))) { console.error('引数が足りない。node ブラウザで確かめる.mjs "<確かめる.mjs の出力のフォルダ>" "<画像を書くフォルダ>" の形で実行してください。'); process.exit(2); }
 let chromium;
-try { ({ chromium } = createRequire(import.meta.url)(path.join(process.env.SKILL_DATA_CHECK_TOOLS ?? '', 'node_modules/playwright'))); } catch (e) { console.error(`Playwright を読めない。環境変数 SKILL_DATA_CHECK_TOOLS で、道具の置き場を渡してください。(${e.message.split('\n')[0]})`); process.exit(2); }
+try { ({ chromium } = createRequire(import.meta.url)(path.join(process.env.SKILL_DATA_CHECK_TOOLS ?? '', 'node_modules/playwright'))); } catch (e) { console.error(`Playwright を読めない。環境変数 SKILL_DATA_CHECK_TOOLS で、ツールの置き場を渡してください。(${e.message.split('\n')[0]})`); process.exit(2); }
 const out = []; let bad = 0; const say = (s = '') => out.push(s);
 const expect = (label, ok, detail = '') => { if (!ok) bad++; say(`- ${label}: ${ok ? '期待のとおり' : '期待と違う'}${detail ? `(${detail})` : ''}`); };
 fs.mkdirSync(shots, { recursive: true });

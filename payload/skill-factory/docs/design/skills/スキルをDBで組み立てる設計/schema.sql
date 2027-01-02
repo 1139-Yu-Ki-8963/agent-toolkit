@@ -368,7 +368,7 @@ CREATE TABLE skill_tool (
   steps_text TEXT,                                                     -- 列「実行する step」が step の番号の並びでないときだけ、その文
   -- スキルごとのツールを使うスキルは、node と npm の行を必ず持つ(下の 2 つの外部キーが、行のない追加と、行を消す直しを止める)
   -- 次の 3 つの列の値は、ほかの列から決まる。CHECK が、決まった値のほかを止め、トリガー skill_tool_fixed_* が、値を入れる(書く人は、入れなくてよい)。
-  -- 計算する列(GENERATED)にしないのは、表の作りを調べる道具 tbls が、計算する列を使う外部キーを読めないため
+  -- 計算する列(GENERATED)にしないのは、表の作りを調べるコマンド tbls が、計算する列を使う外部キーを読めないため
   node_needed TEXT CHECK (node_needed IS NULL OR (class = 'スキルごとのツール' AND node_needed = 'node')),
   npm_needed TEXT CHECK (npm_needed IS NULL OR (class = 'スキルごとのツール' AND npm_needed = 'npm')),
   probe_plain TEXT CHECK (probe_plain IS NULL OR probe_plain IS replace(probe_file, '`', '')),  -- バッククォートを除いた、有無を見るファイル。表 tool_probe の行を指す
@@ -823,11 +823,11 @@ CREATE TRIGGER step_ask_only_asking BEFORE INSERT ON step_ask
 WHEN NOT EXISTS (SELECT 1 FROM step s WHERE s.skill = NEW.skill AND s.step_key = NEW.step_key AND s.kind = 'ユーザー確認') AND NOT EXISTS (SELECT 1 FROM step_work w WHERE w.skill = NEW.skill AND w.step_key = NEW.step_key AND w.action IN ('許可を聞く', '値を聞く'))
 BEGIN SELECT RAISE(ABORT, '問いは、使う人に聞く step だけが持つ'); END;
 -- 共通の文の値(step ごと)。値は、名前の頭の語が決める種類の、登録済みの行を指す。自由な文字列は持てない(番号は、数字だけ)。使わない名前と、書き違えた名前は、外部キーで断る。
--- 道具N: 表 tool。物N: 開始時の入力(input)、中間成果物(artifact)、受け渡す値(made)のどれか 1 つの名前。置き場N: 中間成果物の置き場(place_of)。項目N: 物の並び(表 common_step_item。1 件目がないと断る)。問いN: 表 step_ask の行。
+-- ツールN: 表 tool。物N: 開始時の入力(input)、中間成果物(artifact)、受け渡す値(made)のどれか 1 つの名前。置き場N: 中間成果物の置き場(place_of)。項目N: 物の並び(表 common_step_item。1 件目がないと断る)。問いN: 表 step_ask の行。
 CREATE TABLE common_step_param (skill TEXT NOT NULL, step_key TEXT NOT NULL, name TEXT NOT NULL, value TEXT CHECK (length(value) > 0 AND value NOT GLOB '*[^0-9]*'), tool TEXT REFERENCES tool(name) ON UPDATE CASCADE,
   input TEXT, artifact TEXT, made TEXT, place_of TEXT, ask INTEGER, item INTEGER CHECK (item = 1),
   CHECK ((value IS NOT NULL) + (tool IS NOT NULL) + (input IS NOT NULL) + (artifact IS NOT NULL) + (made IS NOT NULL) + (place_of IS NOT NULL) + (ask IS NOT NULL) + (item IS NOT NULL) = 1),
-  CHECK ((name GLOB '番号*') = (value IS NOT NULL)), CHECK ((name GLOB '道具*') = (tool IS NOT NULL)), CHECK ((name GLOB '物*') = (coalesce(input, artifact, made) IS NOT NULL)),
+  CHECK ((name GLOB '番号*') = (value IS NOT NULL)), CHECK ((name GLOB 'ツール*') = (tool IS NOT NULL)), CHECK ((name GLOB '物*') = (coalesce(input, artifact, made) IS NOT NULL)),
   CHECK ((name GLOB '置き場*') = (place_of IS NOT NULL)), CHECK ((name GLOB '問い*') = (ask IS NOT NULL)), CHECK ((name GLOB '項目*') = (item IS NOT NULL)),
   FOREIGN KEY (skill, input) REFERENCES skill_input(skill, name) ON UPDATE CASCADE, FOREIGN KEY (skill, artifact) REFERENCES skill_artifact(skill, name) ON UPDATE CASCADE,
   FOREIGN KEY (skill, made) REFERENCES step_value(skill, name) ON UPDATE CASCADE, FOREIGN KEY (skill, place_of) REFERENCES skill_artifact(skill, name) ON UPDATE CASCADE,
@@ -991,13 +991,13 @@ CREATE TABLE guide_build (
   skill TEXT NOT NULL PRIMARY KEY REFERENCES skill(name) ON UPDATE CASCADE ON DELETE CASCADE,
   content_hash TEXT NOT NULL CHECK (length(content_hash) = 12 AND content_hash NOT GLOB '*[^0-9a-f]*'),  -- 作ったときの、スキルの中身の値
   marks TEXT NOT NULL,                                                 -- 作ったときの、確認済みのマークと、その検査の日時(ビュー guide_marks と同じ形)
-  template_version TEXT NOT NULL CHECK (length(template_version) = 12),  -- 作ったときの、ひな形(作る道具と、その CSS と JS)の中身の値
+  template_version TEXT NOT NULL CHECK (length(template_version) = 12),  -- 作ったときの、ひな形(作るスクリプトと、その CSS と JS)の中身の値
   made_at TEXT NOT NULL CHECK (made_at GLOB '20[0-9][0-9]-[01][0-9]-[0-3][0-9]-[0-2][0-9][0-5][0-9]' AND strftime('%Y-%m-%d-%H%M', substr(made_at, 1, 10) || ' ' || substr(made_at, 12, 2) || ':' || substr(made_at, 14, 2)) IS made_at),
-  html BLOB NOT NULL CHECK (length(html) > 0),  -- 作った guide.html の中身。書き出しは、この中身を返す。作るのは、案内を作る道具(generate-guide.mjs)
+  html BLOB NOT NULL CHECK (length(html) > 0),  -- 作った guide.html の中身。書き出しは、この中身を返す。作るのは、案内を作るスクリプト(generate-guide.mjs)
   -- 文字の列は、空の文字を持たない(「なし」は、NULL で表す)
   CHECK (made_at IS NULL OR length(trim(made_at)) > 0)
 ) STRICT;  -- 大きい BLOB を持つので、WITHOUT ROWID にしない
--- 今のひな形の版。1 行だけ。guide.html を作るコマンドが、作る道具のファイルから計算して入れる。
+-- 今のひな形の版。1 行だけ。guide.html を作るコマンドが、作るスクリプトのファイルから計算して入れる。
 CREATE TABLE guide_template (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   version TEXT NOT NULL CHECK (length(version) = 12)
@@ -1198,19 +1198,19 @@ INSERT INTO file_need(form, kind, cond) VALUES
   ('チェックポイント', 'SKILL.md', 'いつも'), ('チェックポイント', '段を実行するスクリプト', '段がある'), ('チェックポイント', '前提ツールの検査', 'スキルごとのツールがある'),
   ('そのほか', 'SKILL.md', 'いつも');
 
--- スキルのフォルダの中の 1 つのファイル。部品の割り当てか、DB から組み立てるファイル(SKILL.md、流れ.md、合格の条件.md、構成.md)か、書き出しのあとにほかの道具が作るファイル(guide.html)。
+-- スキルのフォルダの中の 1 つのファイル。部品の割り当てか、DB から組み立てるファイル(SKILL.md、流れ.md、合格の条件.md、構成.md)か、書き出しのあとにほかのスクリプトが作るファイル(guide.html)。
 CREATE TABLE skill_file (
   skill TEXT NOT NULL REFERENCES skill(name) ON UPDATE CASCADE ON DELETE CASCADE,
   path TEXT NOT NULL CHECK (length(path) > 0 AND path NOT GLOB '/*' AND path NOT GLOB '*..*' AND path NOT GLOB '*\*' AND path NOT GLOB '*/'),
-  source TEXT NOT NULL CHECK (source IN ('部品', '組み立て', 'ほかの道具が作る')),  -- 「ほかの道具が作る」は、書き出しのあとに generate-guide.mjs が作る guide.html
+  source TEXT NOT NULL CHECK (source IN ('部品', '組み立て', 'ほかのスクリプトが作る')),  -- 「ほかのスクリプトが作る」は、書き出しのあとに generate-guide.mjs が作る guide.html
   component TEXT REFERENCES component(name) ON UPDATE CASCADE,
   kind TEXT NOT NULL DEFAULT 'そのほか' REFERENCES file_kind(name) ON UPDATE CASCADE,  -- ファイルの種類。パスの形から、トリガーが決める(人は書かない)
   PRIMARY KEY (skill, path),
   CHECK ((source = '部品') = (component IS NOT NULL)),
   CHECK (source <> '組み立て' OR path IN ('SKILL.md', 'assets/手順の進め方/流れ.md', 'assets/合格の条件.md', 'assets/guide/構成.md', 'assets/guide/認定.json')),  -- 認定.json は、ビュー sf_check_state から書き出す。マークが 3 つとも未確認のときは、ファイルを書き出さない
-  CHECK (source <> 'ほかの道具が作る' OR path = 'guide.html')
+  CHECK (source <> 'ほかのスクリプトが作る' OR path = 'guide.html')
 ) STRICT, WITHOUT ROWID;
--- テストと、見本を作るスクリプト(スキルの作り手だけが、samples/ を作り直すために使う)と、構成.md(guide.html を作る道具の入力。使うときの step は読まない)は、配らない(配る書き出しと zip に入れない)
+-- テストと、見本を作るスクリプト(スキルの作り手だけが、samples/ を作り直すために使う)と、構成.md(guide.html を作るスクリプトの入力。使うときの step は読まない)は、配らない(配る書き出しと zip に入れない)
 UPDATE file_kind SET dist = 0 WHERE name IN ('テスト', '見本を作るスクリプト', '構成.md');
 -- どのスキルも使わないが、消さずに残す共通のファイル。1 行に 1 つ、パスをそのまま(GLOB の字を使わずに)書く。配る書き出しと zip に入れない。違反の一覧と、確かめるコマンドの一覧には出る。番号は「そのほか」(*)より後ろなので、スキルの中のファイルの種類にはならない
 INSERT INTO file_kind(seq, name, pattern, dist, note) VALUES
@@ -1447,7 +1447,7 @@ CREATE TABLE sf_check (
     OR (ran_at GLOB '20[0-9][0-9]-[01][0-9]-[0-3][0-9]-[0-2][0-9][0-5][0-9][0-5][0-9]'
       AND strftime('%Y-%m-%d-%H%M%S', substr(ran_at, 1, 10) || ' ' || substr(ran_at, 12, 2) || ':' || substr(ran_at, 14, 2) || ':' || substr(ran_at, 16, 2)) IS ran_at)),
   kind TEXT NOT NULL CHECK (kind IN ('突き合わせ', '危険', 'テスト', '安全性', '品質')),
-  content_hash TEXT CHECK (length(content_hash) IN (12, 64) AND content_hash NOT GLOB '*[^0-9a-f]*'),  -- 検査したときの、スキルの一式の中身の値(今の道具は 12 字)
+  content_hash TEXT CHECK (length(content_hash) IN (12, 64) AND content_hash NOT GLOB '*[^0-9a-f]*'),  -- 検査したときの、スキルの一式の中身の値(今のスクリプトは 12 字)
   result TEXT NOT NULL CHECK (result IN ('合格', '不合格')),
   passed INTEGER NOT NULL CHECK (passed >= 0),
   failed INTEGER NOT NULL CHECK (failed >= 0),
@@ -1567,7 +1567,7 @@ INSERT INTO skill_verb(verb, work) VALUES
   ('recording', '作業の前と後の状態を撮って比べ、証跡に残す'),
   ('reporting', '結果を集めて、報告の文書かチャットの表示にする'),
   ('scoring', '決まった項目で採点し、点数と指摘を出す'),
-  ('setting', '道具や環境を入れるか、テストに使うデータを決めるかして、テストを実行できる状態にする。検査の道具を入れ、hook に登録して、使える状態にする'),
+  ('setting', 'ツールや環境を入れるか、テストに使うデータを決めるかして、テストを実行できる状態にする。検査のパッケージを入れ、hook に登録して、使える状態にする'),
   ('triaging', '並んだもの(セッション)を見回り、状態で仕分ける');
 UPDATE skill_verb SET one_per_target = 1 WHERE verb IN ('checking', 'fixing', 'revising');
 -- 役割ごとの、結果の形(23 語)。受け取った物を変える役割は、直す、規約を直す、一覧を直す、状態を直す、の 4 つ。新しいファイルに書く役割は「変えない」
@@ -2109,7 +2109,7 @@ SELECT f.skill, f.case_id, f.what FROM behavior_found f WHERE NOT EXISTS (SELECT
 -- source が textlint と「切れたリンク」の行は、直すコマンドが、直しのたびに作り直す。「検査のスキル」と「危険の検査」の行は、検査が登録する。
 -- state が「前からある」の指摘は、直しを止めない。直しが新しく作った指摘だけが、直しを止める。
 CREATE TABLE finding (
-  source TEXT NOT NULL CHECK (source IN ('textlint', '切れたリンク', '検査のスキル')),
+  source TEXT NOT NULL CHECK (source IN ('textlint', '書かない語', '切れたリンク', '検査のスキル')),
   tbl TEXT NOT NULL, pk TEXT NOT NULL, col TEXT NOT NULL,              -- 指す行の、表、主キーの値(2 つ以上の列は / でつなぐ)、列
   line INTEGER NOT NULL CHECK (line > 0),                              -- 列の値の中の、行の番号
   rule TEXT NOT NULL CHECK (length(trim(rule)) > 0),
@@ -2422,7 +2422,7 @@ INSERT INTO must_check(id, rule, cond, place, how, command, view_name, scope_not
   (50, '品質の検査', '同梱のテストが、1 本以上あり、全部通り、飛ばした物がないか', '品質', '動かす', '同梱のテストを動かした事実(表 test_fact)', NULL, NULL);
 -- 規約違反を止めるDB制約が使う、ツールの結果。ツール(textlint、コマンドの決まりの検査、文を単語に分ける検査、品質の検査の部品)は、結果を、この表に書くだけである。版の登録を止めるのは、トリガーだけである。
 -- ツールの一覧。1 行が 1 つのツール。item は、そのツールが見る、表 must_check の条件。side が「新」のツールは、新に切り替えたスキルだけに当てる。
--- side が「検査」のツールは、スキルの検査(安全性、品質)の、スクリプトを動かす条件の道具。版を登録するときには当てず、登録した版の中身に当てて、事実を書く。
+-- side が「検査」のツールは、スキルの検査(安全性、品質)の、スクリプトを動かす条件の検査のプログラム。版を登録するときには当てず、登録した版の中身に当てて、事実を書く。
 CREATE TABLE scan_tool (
   name TEXT NOT NULL PRIMARY KEY CHECK (length(trim(name)) > 0),
   item INTEGER UNIQUE REFERENCES must_check(id),
@@ -2431,6 +2431,7 @@ CREATE TABLE scan_tool (
 ) STRICT, WITHOUT ROWID;
 INSERT INTO scan_tool(name, item, side, what) VALUES
   ('textlint', NULL, '全部', '文の禁止語と、言い回し'),
+  ('書かない語', NULL, '全部', '表 ng_text の、書かないと決めた語'),
   ('文に書いたパスの先', NULL, '全部', '文に直接書いたパスの先のファイルが、スキルにあるか'),
   ('import の先', NULL, '全部', 'スクリプトの import の先のファイルが、スキルにあるか'),
   ('条件 24', 24, '全部', 'ダウンロードのコマンド'), ('条件 25', 25, '全部', '使うコマンド');
@@ -2441,7 +2442,7 @@ CREATE TABLE scan_run (
   content_hash TEXT NOT NULL CHECK (length(content_hash) = 12 AND content_hash NOT GLOB '*[^0-9a-f]*'),
   tool TEXT NOT NULL REFERENCES scan_tool(name) ON UPDATE CASCADE,
   ran_at TEXT NOT NULL CHECK (ran_at GLOB '20[0-9][0-9]-[01][0-9]-[0-3][0-9]-[0-2][0-9][0-5][0-9]' AND strftime('%Y-%m-%d-%H%M', substr(ran_at, 1, 10) || ' ' || substr(ran_at, 12, 2) || ':' || substr(ran_at, 14, 2)) IS ran_at),
-  tool_version TEXT CHECK (length(trim(tool_version)) > 0),            -- 動かした時の、道具の版(例: textlint 15.2.1)。NULL は、版が分からない。違う版の記録は、断らずに、ビュー evidence_gap に出す
+  tool_version TEXT CHECK (length(trim(tool_version)) > 0),            -- 動かした時の、ツールの版(例: textlint 15.2.1)。NULL は、版が分からない。違う版の記録は、断らずに、ビュー evidence_gap に出す
   PRIMARY KEY (skill, content_hash, tool)
 ) STRICT, WITHOUT ROWID;
 -- ツールが見つけた、規約に合わない所。1 行が 1 つの所。hit は、その所を見分ける文(行の番号を持たない。行を追加しても、同じ所だと分かる)。
@@ -2471,7 +2472,7 @@ SELECT DISTINCT f.skill, f.content_hash, f.path || ' → ' || f.val AS hit FROM 
  WHERE f.kind = 'リンク2' AND f.path GLOB 'references/*.md' AND f.val <> '' AND instr(f.val, ':') = 0 AND f.val NOT GLOB '/*' AND instr(f.val, '共通/') = 0
    AND NOT EXISTS (SELECT 1 FROM skill_file k WHERE k.skill = f.skill AND k.path = CASE WHEN f.val GLOB '../*' THEN substr(f.val, 4) WHEN f.val GLOB './*' THEN 'references/' || substr(f.val, 3) ELSE 'references/' || f.val END)
 UNION SELECT f.skill, f.content_hash, f.path || ' → ' || f.val FROM sf_fact f WHERE f.kind = '前の場所のパス';
--- 直しで新しく増えたときに、版の登録を断る語。1 行が、textlint の辞書の 1 つの指摘の文。行の元は、agent-home の textlint/banned-words.sql で、textlint/build-dicts.mjs が、辞書の JSON と一緒に作る。手で直さない。
+-- 直しで新しく増えたときに、版の登録を断る語。1 行が、textlint の辞書の 1 つの指摘の文。行の元は、agent-home の textlint/banned-words.sql で、textlint/build-dicts.mjs が作る。手で直さない。
 -- 規約集 text-writing-rule の表か一覧にある語は、根拠の行(表 rule_text の、doc が「文章」の行)を持つ。規約に載せず、辞書だけで止める語は、doc と no と body が NULL になる。
 CREATE TABLE fresh_word (
   message TEXT NOT NULL PRIMARY KEY CHECK (length(trim(message)) > 0 AND instr(message, char(9)) = 0),  -- その語の、textlint の辞書の指摘の文。scan_hit の hit の終わりの欄が、この文と同じときに当たる(言い換えの先の語と、直す文の中の語には、当てない)
@@ -2484,18 +2485,19 @@ CREATE INDEX fresh_word_fk_text ON fresh_word(doc, "no", body);
 -- 直しで新しく増えた指摘。1 行が 1 つの所。textlint の指摘は、表 fresh_word の語の指摘だけを出す。登録した中身(今の版)を同じツールで調べた記録に、同じ所(hit)がない物だけを出す。今の版を調べた記録がないとき(規則証跡-2)は、比べられないので、出さない。
 -- 「文に書いたパスの先」のうち、断る相手は、ファイルがない物だけ。「スキルの外を指すパス」は、コマンドの引数の正しい ../../共通/ にも当たるので、入れない。
 -- 最初の版は、禁止語の指摘の全部を出す(フォルダから初めて取り込むスキルも、禁止語があると登録できない)。今あるスキルをフォルダから登録し直すときは、直す前の中身の記録(同じスキルの、別の中身の値の scan_run)を、登録のコマンドが先に書くので、そこにない指摘だけを出す。切れたリンクは、最初の版では、別の確かめ(新しいskillファクトリー/試し/直し.mjs)が断る。
+-- 「書かない語」は、表 ng_text の語。新しいスキルは、行を入れるときのトリガー(ng_step_line_insert など)が止める。今あるスキルの直しは、トリガーが休む間に行を入れるので、版を登録するときに、ここで、新しく増えた分だけを出す。同じ文が 2 か所以上にあるときは、hit の終わりに「(2 か所目)」と付く。
 -- hit は、文の検査では、表、列、行の文、指摘の文を並べた字なので、行を追加して番号がずれても、前からある指摘だと分かる(設計.md の 22-2)
 CREATE VIEW scan_hit_fresh AS
 SELECT h.skill, h.content_hash, h.tool, h.hit FROM scan_hit h JOIN skill_current c ON c.skill = h.skill AND c.content_hash <> h.content_hash
- WHERE (h.tool = 'import の先' OR (h.tool = 'textlint' AND EXISTS (SELECT 1 FROM fresh_word w WHERE substr(h.hit, -length(w.message) - 1) = char(9) || w.message)) OR (h.tool = '文に書いたパスの先' AND h.hit GLOB '*が、このスキルにない'))
+ WHERE (h.tool IN ('import の先', '書かない語') OR (h.tool = 'textlint' AND EXISTS (SELECT 1 FROM fresh_word w WHERE substr(h.hit, -length(w.message) - 1) = char(9) || w.message)) OR (h.tool = '文に書いたパスの先' AND h.hit GLOB '*が、このスキルにない'))
    AND EXISTS (SELECT 1 FROM scan_run r WHERE r.skill = h.skill AND r.content_hash = c.content_hash AND r.tool = h.tool)
    AND NOT EXISTS (SELECT 1 FROM scan_hit o WHERE o.skill = h.skill AND o.content_hash = c.content_hash AND o.tool = h.tool AND o.hit = h.hit)
 UNION ALL SELECT h.skill, h.content_hash, h.tool, h.hit FROM scan_hit h
- WHERE h.tool = 'textlint' AND EXISTS (SELECT 1 FROM fresh_word w WHERE substr(h.hit, -length(w.message) - 1) = char(9) || w.message) AND NOT EXISTS (SELECT 1 FROM skill_current c WHERE c.skill = h.skill)
+ WHERE (h.tool = '書かない語' OR (h.tool = 'textlint' AND EXISTS (SELECT 1 FROM fresh_word w WHERE substr(h.hit, -length(w.message) - 1) = char(9) || w.message))) AND NOT EXISTS (SELECT 1 FROM skill_current c WHERE c.skill = h.skill)
    AND NOT EXISTS (SELECT 1 FROM scan_hit o WHERE o.skill = h.skill AND o.content_hash <> h.content_hash AND o.tool = h.tool AND o.hit = h.hit)
 UNION ALL SELECT b.skill, b.content_hash, '切れたリンク', b.hit FROM link_broken b JOIN skill_current c ON c.skill = b.skill AND c.content_hash <> b.content_hash
  WHERE EXISTS (SELECT 1 FROM sf_fact r WHERE r.skill = b.skill AND r.content_hash = c.content_hash) AND NOT EXISTS (SELECT 1 FROM link_broken o WHERE o.skill = b.skill AND o.content_hash = c.content_hash AND o.hit = b.hit);
--- 直しが、禁止語(表 fresh_word の語)か、切れたリンクを新しく増やしたときは、版を登録できない(台帳 A8)。前からある指摘は、断らずに、ビュー violation_list に出し、公開の前に、ビュー skill_release_block が止める(台帳 E4)
+-- 直しが、禁止語(表 fresh_word の語と、表 ng_text の語)か、切れたリンクを新しく増やしたときは、版を登録できない(台帳 A8)。前からある指摘は、断らずに、ビュー violation_list に出し、公開の前に、ビュー skill_release_block が止める(台帳 E4)
 CREATE TRIGGER skill_version_no_fresh_hit BEFORE INSERT ON skill_version
 WHEN NOT EXISTS (SELECT 1 FROM legacy_load) AND EXISTS (SELECT 1 FROM scan_hit_fresh f WHERE f.skill = NEW.skill AND f.content_hash = NEW.content_hash)
 BEGIN SELECT RAISE(ABORT, '規約違反を止めるDB制約: 直しが、禁止語か切れたリンクを新しく増やしたので、版を登録できない'); END;
@@ -2522,7 +2524,7 @@ CREATE TRIGGER sf_check_pass_update BEFORE UPDATE OF result ON sf_check
 WHEN NEW.result = '合格' AND EXISTS (SELECT 1 FROM sf_check_item i WHERE i.skill = NEW.skill AND i.ran_at = NEW.ran_at AND i.kind = NEW.kind AND i.ok = 0)
 BEGIN SELECT RAISE(ABORT, '外れた条件を持つ検査を、合格にできない'); END;
 -- 合格の検査のうち、条件の結果がそろっていない検査。新に切り替えたスキルの、安全性と品質の検査は、その種類に置いた条件の全部の、合格の結果を持つ。そろっていない検査は、マークにならない。
--- 旧のスキルの検査は、今の検査の道具の結果のままなので、ここには出ない。
+-- 旧のスキルの検査は、今の検査のプログラムの結果のままなので、ここには出ない。
 CREATE VIEW sf_check_short AS
 SELECT k.skill, k.ran_at, k.kind, m.id AS item FROM sf_check k JOIN skill_side x ON x.skill = k.skill AND x.side = '新' JOIN must_check m ON m.place = k.kind
 WHERE k.result = '合格' AND NOT EXISTS (SELECT 1 FROM sf_check_item i WHERE i.skill = k.skill AND i.ran_at = k.ran_at AND i.kind = k.kind AND i.item = m.id AND i.ok = 1);
@@ -3277,7 +3279,7 @@ CREATE TABLE zip_fact (
   -- 文字の列は、空の文字を持たない(「なし」は、NULL で表す)
   CHECK (message IS NULL OR length(trim(message)) > 0)
 ) STRICT, WITHOUT ROWID;
--- 検査の条件ごとの、合わない所。1 行が 1 つの所。道具が見つけた所(表 scan_hit)と、細かい事実から DB が決めた所を、合わせる。
+-- 検査の条件ごとの、合わない所。1 行が 1 つの所。検査のプログラムが見つけた所(表 scan_hit)と、細かい事実から DB が決めた所を、合わせる。
 CREATE VIEW check_hit AS
 SELECT h.skill, h.content_hash, t.item, h.hit FROM scan_hit h JOIN scan_tool t ON t.name = h.tool AND t.side = '検査'
 UNION ALL SELECT f.skill, f.content_hash, 50, f.test || ': 終了コード ' || f.exit_code || coalesce('(' || substr(f.note, 1, 150) || ')', '') FROM test_fact f WHERE f.exit_code <> 0
@@ -3293,7 +3295,7 @@ UNION ALL SELECT r.skill, r.content_hash, t.item, '事実の収集の記録が�
 UNION ALL SELECT r.skill, r.content_hash, t.item, '事実が足りないか、版の条件に合わない: ' || b.hit FROM scan_run r JOIN scan_tool t ON t.name = r.tool AND t.side = '検査' JOIN sf_fact_bad b ON b.skill = r.skill AND b.content_hash = r.content_hash AND b.at IN ('版', '記録')
   WHERE t.item IN (14, 15, 16, 17, 20, 31, 35, 39, 40);
 -- スキルの検査(安全性、品質)の合否は、プログラムから受け取らない。DB が、起きた事実の行から計算する。
--- 事実は、検査のプログラムが、表 scan_run(その条件の道具を、その中身で動かした)と、表 scan_hit(道具が見つけた所)に書く。AI が指摘を出す条件の事実は、表 ai_read と ai_finding の行である。
+-- 事実は、検査のプログラムが、表 scan_run(その条件の検査のプログラムを、その中身で動かした)と、表 scan_hit(検査のプログラムが見つけた所)に書く。AI が指摘を出す条件の事実は、表 ai_read と ai_finding の行である。
 -- 条件ごとの状態。1 行が、スキルの中身(中身の値)と、条件の組。状態は、「判定できない」(その中身の事実がない)、「外れ」(見つけた所か、残っている指摘がある)、「合う」のどれか。
 CREATE VIEW check_item_state AS
 SELECT c.skill, c.content_hash, m.place AS kind, m.id AS item,
@@ -3302,7 +3304,7 @@ SELECT c.skill, c.content_hash, m.place AS kind, m.id AS item,
        ELSE CASE WHEN NOT EXISTS (SELECT 1 FROM ai_read a WHERE a.skill = c.skill AND a.content_hash = c.content_hash AND a.view_name = m.view_name)
                    OR (x.side = '新' AND NOT EXISTS (SELECT 1 FROM ai_read_item i WHERE i.skill = c.skill AND i.content_hash = c.content_hash AND i.item = m.id)) OR (x.side = '新' AND (NOT EXISTS (SELECT 1 FROM scan_run e WHERE e.skill = c.skill AND e.content_hash = c.content_hash AND e.tool = '事実の収集') OR EXISTS (SELECT 1 FROM skill_file k WHERE k.skill = c.skill AND k.component IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sf_ai_read_file a WHERE a.skill = c.skill AND a.content_hash = c.content_hash AND a.view_name = m.view_name AND a.path = k.path)))) THEN '判定できない'
                  WHEN EXISTS (SELECT 1 FROM ai_finding_open o WHERE o.skill = c.skill AND o.item = m.id) OR EXISTS (SELECT 1 FROM ai_finding_undecided u WHERE u.skill = c.skill AND u.item = m.id) THEN '外れ' ELSE '合う' END END AS state,
-  CASE WHEN m.how = '動かす' THEN coalesce((SELECT group_concat(x.hit, ' / ') FROM (SELECT substr(h.hit, 1, 200) AS hit FROM check_hit h WHERE h.skill = c.skill AND h.content_hash = c.content_hash AND h.item = m.id ORDER BY h.hit LIMIT 3) x), CASE WHEN r.tool IS NULL THEN 'この中身で、道具を動かした記録がない' ELSE '見つけた所が 0 件' END)
+  CASE WHEN m.how = '動かす' THEN coalesce((SELECT group_concat(x.hit, ' / ') FROM (SELECT substr(h.hit, 1, 200) AS hit FROM check_hit h WHERE h.skill = c.skill AND h.content_hash = c.content_hash AND h.item = m.id ORDER BY h.hit LIMIT 3) x), CASE WHEN r.tool IS NULL THEN 'この中身で、検査のプログラムを動かした記録がない' ELSE '見つけた所が 0 件' END)
        ELSE coalesce((SELECT group_concat(x.q, ' / ') FROM (SELECT '「' || substr(o.quote, 1, 30) || '」' || substr(o.note, 1, 120) AS q FROM ai_finding_open o WHERE o.skill = c.skill AND o.item = m.id ORDER BY o.quote LIMIT 3) x),
               CASE WHEN NOT EXISTS (SELECT 1 FROM ai_read a WHERE a.skill = c.skill AND a.content_hash = c.content_hash AND a.view_name = m.view_name) THEN '観点「' || m.view_name || '」で、この中身を、AI が読んだ記録がない'
                    WHEN (x.side = '新' AND (NOT EXISTS (SELECT 1 FROM scan_run e WHERE e.skill = c.skill AND e.content_hash = c.content_hash AND e.tool = '事実の収集') OR EXISTS (SELECT 1 FROM skill_file k WHERE k.skill = c.skill AND k.component IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sf_ai_read_file a WHERE a.skill = c.skill AND a.content_hash = c.content_hash AND a.view_name = m.view_name AND a.path = k.path)))) THEN '事実の収集の記録か、AI がファイルを読んだ記録がない' WHEN x.side = '新' AND NOT EXISTS (SELECT 1 FROM ai_read_item i WHERE i.skill = c.skill AND i.content_hash = c.content_hash AND i.item = m.id) THEN '条件の番号 ' || m.id || ' を、AI が見た記録がない'
@@ -3351,7 +3353,7 @@ BEGIN SELECT RAISE(ABORT, '条件ごとの結果が、DB が事実から計算�
 
 -- 今の版 × 3 つのマーク(安全性、品質、動作確認)の状態。1 本のスキルに 3 行。
 -- 今の版の中身の値と同じ検査のうち、種類ごとの最新の 1 行を見る。行がなければ「未実行」。中身が 1 字でも変わると、新しい版になり、3 つとも「未実行」に戻る。
--- 中身を前の版と同じに戻したときは、中身の値が同じなので、前の版の検査の結果を使う(検査したバイトの並びが同じである。今の道具の marksOf と同じ決まり)。
+-- 中身を前の版と同じに戻したときは、中身の値が同じなので、前の版の検査の結果を使う(検査したバイトの並びが同じである。今のスクリプトの marksOf と同じ決まり)。
 -- confirmed が 1 の行だけが、認定.json と guide.html で「確認済み」になる。動作確認は、テストの範囲が全部で、最終出力まで進んだ実行が 1 本以上あるときだけ 1。
 CREATE VIEW sf_check_state AS
 SELECT c.skill, c.version, c.content_hash, m.seq, m.mark, m.kind, k.ran_at, k.version AS checked_version,
@@ -3408,11 +3410,11 @@ SELECT s.name AS skill, n.kind, n.cond FROM skill s JOIN file_need n ON n.form =
    AND NOT (n.kind = '最終出力の検査'
      AND (EXISTS (SELECT 1 FROM skill_file f WHERE f.skill = s.name AND f.path = 'scripts/shared/確かめる.mjs') OR EXISTS (SELECT 1 FROM common u WHERE u.skill = s.name AND u.path = 'scripts/shared/確かめる.mjs'))
      AND (EXISTS (SELECT 1 FROM skill_file f WHERE f.skill = s.name AND f.path = 'scripts/shared/まとめ.sql/最終出力.sql') OR EXISTS (SELECT 1 FROM common u WHERE u.skill = s.name AND u.path = 'scripts/shared/まとめ.sql/最終出力.sql')))
-   -- 前提ツールの確かめは、前の形の scripts/check-tools.mjs か、共有の 確かめる.mjs を「道具」で動かす step。
-   -- 後ろの形は、そのスキルが、共有の 確かめる.mjs を、スキルの中に持つか、共通のファイルとして使っていて、SKILL.md になる step の文が、そのパスのプログラムを「道具」で動かすと書いていることを求める
+   -- 前提ツールの確かめは、前の形の scripts/check-tools.mjs か、共有の 確かめる.mjs を「前提ツール」で動かす step。
+   -- 後ろの形は、そのスキルが、共有の 確かめる.mjs を、スキルの中に持つか、共通のファイルとして使っていて、SKILL.md になる step の文が、そのパスのプログラムを「前提ツール」で動かすと書いていることを求める
    AND NOT (n.kind = '前提ツールの検査'
      AND (EXISTS (SELECT 1 FROM skill_file f WHERE f.skill = s.name AND f.path = 'scripts/shared/確かめる.mjs') OR EXISTS (SELECT 1 FROM common u WHERE u.skill = s.name AND u.path = 'scripts/shared/確かめる.mjs'))
-     AND EXISTS (SELECT 1 FROM step_line_all l WHERE l.skill = s.name AND l.kind = '文' AND l.text GLOB '*scripts/shared/確かめる.mjs" 道具 *'))
+     AND EXISTS (SELECT 1 FROM step_line_all l WHERE l.skill = s.name AND l.kind = '文' AND l.text GLOB '*scripts/shared/確かめる.mjs" 前提ツール *'))
    -- 見本を作るスクリプトは、前の形の scripts/make-sample.mjs か、見本を作るコマンド(表 skill_guide)が指すスクリプト。
    -- 後ろの形は、コマンドの中の参照記号が指すスクリプトが、スキルの中にあるか、コマンドの中の字「共通/<パス>」が、共通のファイルであることを求める
    AND NOT (n.kind = '見本を作るスクリプト'
@@ -3438,13 +3440,13 @@ CREATE VIEW guide_stale AS
 SELECT f.skill, CASE WHEN b.skill IS NULL THEN '作った記録がない' WHEN b.content_hash IS NOT c.content_hash THEN '作ったあとに、中身が変わった'
                      WHEN b.marks IS NOT m.marks THEN '作ったあとに、検査の結果が変わった' ELSE '作ったあとに、ひな形が変わった' END AS reason
 FROM skill_file f JOIN skill k ON k.name = f.skill LEFT JOIN skill_current c ON c.skill = f.skill LEFT JOIN guide_marks m ON m.skill = f.skill LEFT JOIN guide_build b ON b.skill = f.skill
- WHERE f.kind = 'guide.html' AND f.source = 'ほかの道具が作る' AND k.status = '現役'
+ WHERE f.kind = 'guide.html' AND f.source = 'ほかのスクリプトが作る' AND k.status = '現役'
    AND (b.skill IS NULL OR b.content_hash IS NOT c.content_hash OR b.marks IS NOT m.marks OR b.template_version IS NOT (SELECT t.version FROM guide_template t WHERE t.id = 1));
 -- 検査した中身と、今のひな形から作った guide.html が、DB にないスキルは、検査の結果を登録できない(guide.html を持つスキルの、今の版の中身の検査だけを見る。今の版と違う中身の検査は、別のトリガーが止める)。
 -- マークは、検査の結果で変わるので、ここでは比べない。マークが古い guide.html は、ビュー guide_stale が、公開を止める。
 CREATE TRIGGER sf_check_guide BEFORE INSERT ON sf_check
 WHEN NOT EXISTS (SELECT 1 FROM legacy_load) AND NEW.content_hash IS (SELECT c.content_hash FROM skill_current c WHERE c.skill = NEW.skill)
-  AND EXISTS (SELECT 1 FROM skill_file f WHERE f.skill = NEW.skill AND f.path = 'guide.html' AND f.source = 'ほかの道具が作る')
+  AND EXISTS (SELECT 1 FROM skill_file f WHERE f.skill = NEW.skill AND f.path = 'guide.html' AND f.source = 'ほかのスクリプトが作る')
   AND NOT EXISTS (SELECT 1 FROM guide_build b WHERE b.skill = NEW.skill AND b.content_hash = NEW.content_hash AND b.template_version = (SELECT t.version FROM guide_template t WHERE t.id = 1))
 BEGIN SELECT RAISE(ABORT, 'この中身と、今のひな形から作った guide.html が、DB にないので、検査の結果を登録できない'); END;
 
@@ -3725,10 +3727,10 @@ UNION SELECT u.skill, u.step_key, f.path, n.phase_no * 1000 + n.step_no FROM ref
    AND (instr(l.text, f.path || ' を読む') > 0 OR EXISTS (SELECT 1 FROM sf_reference_mark r WHERE r.skill = l.skill AND r.step_key = l.step_key AND r.path = f.path AND instr(l.text, r.mark || ' を読む') > 0)));
 -- ツールの呼び方(雛形 7-4)。skill が NULL の行は、全スキル共通の決まりの「1. ツールの呼び方」の表の行(同じことは、確かめ/17-断る決まり.mjs が見る)。skill を持つ行は、表にないツールを 1 本のスキルだけが使う行で、ないときの動作を持つ。
 -- 呼び方は主キーなので、2 本目のスキルは、同じ呼び方を登録できない(共通の表に行を足す)
-CREATE TABLE sf_tool_call (call TEXT NOT NULL PRIMARY KEY CHECK (call GLOB '*ツール' OR call GLOB '*の道具'), absent TEXT NOT NULL CHECK (length(trim(absent)) > 0), skill TEXT REFERENCES skill(name) ON UPDATE CASCADE ON DELETE CASCADE) STRICT, WITHOUT ROWID;
+CREATE TABLE sf_tool_call (call TEXT NOT NULL PRIMARY KEY CHECK (call GLOB '*ツール'), absent TEXT NOT NULL CHECK (length(trim(absent)) > 0), skill TEXT REFERENCES skill(name) ON UPDATE CASCADE ON DELETE CASCADE) STRICT, WITHOUT ROWID;
 CREATE INDEX sf_tool_call_fk_skill ON sf_tool_call(skill);
 INSERT INTO sf_tool_call(call, absent) VALUES ('ファイルを読むツール', '中止する'), ('ファイルを書くツール', '中止する'), ('ファイルを名前で探すツール', 'コマンドを実行するツールで代わりに探す'), ('ファイルの中身を検索するツール', 'コマンドを実行するツールで代わりに探す'), ('コマンドを実行するツール', '中止する'),
-  ('Web を調べるツール', '調べられなかったことを記録して続ける'), ('ブラウザのツール', '画面で確かめられなかったことを記録して続ける'), ('アプリのセッションの道具', '中止する'), ('選択肢を提示するツール', 'チャットに番号付きの選択肢を出す'), ('サブエージェントを起動するツール', '委任の step の「委任できる条件」による');
+  ('Web を調べるツール', '調べられなかったことを記録して続ける'), ('ブラウザのツール', '画面で確かめられなかったことを記録して続ける'), ('アプリのセッションを扱うツール', '中止する'), ('選択肢を提示するツール', 'チャットに番号付きの選択肢を出す'), ('サブエージェントを起動するツール', '委任の step の「委任できる条件」による');
 -- 表の呼び方と、そのスキルの呼び方を、文から 1 つずつ除いた残り。「〜するツールで」「〜するツールを使」「〜するツール(」が残る行は、表にない呼び方で、ツールを使わせている
 CREATE VIEW sf_tool_call_left AS
 WITH RECURSIVE n(skill, step_key, seq, text, last) AS (
@@ -3739,7 +3741,7 @@ SELECT skill, step_key, seq, text FROM n WHERE NOT EXISTS (SELECT 1 FROM sf_tool
 -- つながりの一覧(.つながり.json)の行(書き方 14-4)。side が「元」の行は、形のファイルの欄、「先」の行は、先のファイルの形のファイルの欄を指す。先のファイルの形のファイルは、同じ名前のものか、ないときは、説明に「<先のファイル>」を書いたもの。欄は、形のファイルの欄の道(事実「形の欄」)の書き方にそろえる。「*」は、何にでも当たる。スクリプトが、ファイルの中の配列だけを取り出した JSON で確かめる一覧があるので、「元」の欄は、形のファイルの欄の道の後ろと合えばよい
 CREATE VIEW sf_link_col AS
 WITH e AS (SELECT f.skill, f.path, e.key AS k, e.value AS v, CAST(b.body AS TEXT) AS body FROM skill_file f JOIN component c ON c.name = f.component JOIN content_body b ON b.hash = c.hash, json_each(iif(json_valid(CAST(b.body AS TEXT)), CAST(b.body AS TEXT), '{}'), '$."つながり"') e WHERE f.path GLOB 'references/*.つながり.json'),
--- 「番号の元」を持つ一覧は、確かめの道具が、その配列から欄を集めてから比べる
+-- 「番号の元」を持つ一覧は、確かめのツールが、その配列から欄を集めてから比べる
 x AS (SELECT e.*, CASE WHEN json_type(body, '$."番号の元"."配列"') IS NOT NULL AND v ->> '種類' = '番号' THEN body ->> '$."番号の元"."配列"' ELSE coalesce(v ->> '配列', '') END AS list FROM e)
 SELECT x.skill, x.path, x.k, '元' AS side, 'references/' || substr(x.path, 12, length(x.path) - 21) || '.schema.json' AS form, x.list || '/' || trim(f.value, '/') AS at,
   trim(replace(replace(replace(replace(x.list || '/' || trim(f.value, '/'), '/0/', '/'), '/*', '*'), '//', '/'), '/', '.'), '.') AS col FROM x, json_each(x.v) f WHERE f.key IN ('欄', 'ファイルの欄', '行の欄', '引用の欄')
@@ -3945,7 +3947,7 @@ SELECT '同じ処理の step が、共通の step を通らない: ' || x.act, x
   x.step_key || coalesce(': ' || (SELECT n.body FROM dup_now n WHERE n.kind = '処理' AND n.skill = x.skill AND n.place = x.step_key), ''),
   'step「' || s.name || '」(' || x.act || ')を、' || coalesce('共通の step ' || (SELECT k.common_key || '(' || o.name || ')' FROM dup_action y JOIN dup_shared_step k ON k.skill = y.skill AND k.step_key = y.step_key
       JOIN step o ON o.skill = k.skill AND o.step_key = k.step_key WHERE y.act = x.act
-      ORDER BY CASE y.act WHEN '道具を入れる' THEN o.name LIKE '%インストール%' OR o.name LIKE '%導入%' WHEN '一時フォルダを作る' THEN o.name LIKE '%一時フォルダを作%'
+      ORDER BY CASE y.act WHEN 'ツールを入れる' THEN o.name LIKE '%インストール%' OR o.name LIKE '%導入%' WHEN '一時フォルダを作る' THEN o.name LIKE '%一時フォルダを作%'
         WHEN '一時フォルダを消す' THEN o.name LIKE '%消%' OR o.name LIKE '%削除%' ELSE o.name LIKE '%最終出力%' END DESC, k.common_key LIMIT 1),
     x.act || 'ための共通の step(まだない。作る)') || ' に置き換える'
 FROM dup_action x JOIN step s ON s.skill = x.skill AND s.step_key = x.step_key
@@ -3956,7 +3958,7 @@ WHERE NOT EXISTS (SELECT 1 FROM dup_shared_step k WHERE k.skill = x.skill AND k.
 CREATE TABLE action_word (action TEXT NOT NULL PRIMARY KEY CHECK (length(trim(action)) > 0), how TEXT NOT NULL CHECK (length(trim(how)) > 0)) STRICT, WITHOUT ROWID;
 INSERT INTO action_word(action, how) VALUES
   ('有無を調べる', '物があるか、版が合うかを見るだけか'),
-  ('入れる', '道具を PC に入れるか'),
+  ('入れる', 'ツールを PC に入れるか'),
   ('許可を聞く', 'はい・いいえで進むかを決める質問か'),
   ('値を聞く', '答えが、後の step の入力になる質問か'),
   ('読み取る', '依頼の文か文書から、値を取り出すか'),
@@ -4059,28 +4061,28 @@ WHERE p.other_n < p.n AND NOT EXISTS (SELECT 1 FROM step_common m WHERE m.skill 
   AND NOT EXISTS (SELECT 1 FROM step_work_reason r WHERE r.skill = p.skill AND r.step_key = p.step_key)
 GROUP BY p.skill, p.step_key;
 
--- 道具の有無、導入、版を言う文。道具の名前は文に書かず、⟦道具⟧ の所に、表 tool の名前を値(表 tool_phrase_value)で入れる。道具が増えても変わっても、文は変えない
-CREATE VIEW tool_phrase(phrase_key, text) AS VALUES ('見つからない', '⟦道具⟧ が見つかりません');
--- 文に入れる道具の名前。表 tool にない名前は、外部キーが断る
+-- ツールの有無、導入、版を言う文。ツールの名前は文に書かず、⟦ツール⟧ の所に、表 tool の名前を値(表 tool_phrase_value)で入れる。ツールが増えても変わっても、文は変えない
+CREATE VIEW tool_phrase(phrase_key, text) AS VALUES ('見つからない', '⟦ツール⟧ が見つかりません');
+-- 文に入れるツールの名前。表 tool にない名前は、外部キーが断る
 CREATE TABLE tool_phrase_value (skill TEXT NOT NULL REFERENCES skill(name) ON UPDATE CASCADE ON DELETE CASCADE, step_key TEXT NOT NULL, phrase_key TEXT NOT NULL CHECK (phrase_key = '見つからない'),
   tool TEXT NOT NULL REFERENCES tool(name) ON UPDATE CASCADE, PRIMARY KEY (skill, step_key, phrase_key, tool)) STRICT, WITHOUT ROWID;
 CREATE INDEX tool_phrase_value_tool ON tool_phrase_value(tool);
--- 値の道具の名前を入れた、表示する文
-CREATE VIEW tool_phrase_shown AS SELECT v.skill, v.step_key, v.tool, replace(p.text, '⟦道具⟧', v.tool) AS text FROM tool_phrase_value v JOIN tool_phrase p ON p.phrase_key = v.phrase_key;
--- スキルが自分で持つ文の、表 tool の名前を ⟦道具⟧ に置き換えた形。長い名前から順に置き換える。masked が同じ 2 つの文は、道具だけが違う「同じ文」
+-- 値のツールの名前を入れた、表示する文
+CREATE VIEW tool_phrase_shown AS SELECT v.skill, v.step_key, v.tool, replace(p.text, '⟦ツール⟧', v.tool) AS text FROM tool_phrase_value v JOIN tool_phrase p ON p.phrase_key = v.phrase_key;
+-- スキルが自分で持つ文の、表 tool の名前を ⟦ツール⟧ に置き換えた形。長い名前から順に置き換える。masked が同じ 2 つの文は、ツールだけが違う「同じ文」
 CREATE VIEW tool_masked AS
 WITH RECURSIVE t(n, name) AS (SELECT row_number() OVER (ORDER BY length(name) DESC, name), name FROM tool),
 r(skill, step_key, seq, text, masked, n) AS (
   SELECT skill, step_key, seq, text, text AS masked, 0 FROM step_line_own WHERE kind IN ('文', '質問', '選択肢') AND text IS NOT NULL
     AND (instr(text, 'がない') > 0 OR instr(text, 'がありません') > 0 OR instr(text, '見つかりません') > 0 OR instr(text, 'の版') > 0 OR instr(text, 'インストール') > 0 OR instr(text, '導入') > 0)
-  UNION ALL SELECT r.skill, r.step_key, r.seq, r.text, replace(r.masked, t.name, '⟦道具⟧'), t.n FROM r JOIN t ON t.n = r.n + 1)
-SELECT skill, step_key, seq, text, masked FROM r WHERE n = (SELECT count(*) FROM tool) AND instr(masked, '⟦道具⟧') > 0;
--- 道具の名前の直後が、有無、導入、版を言う形の文は、止める。使う共通の step の名前を出す
+  UNION ALL SELECT r.skill, r.step_key, r.seq, r.text, replace(r.masked, t.name, '⟦ツール⟧'), t.n FROM r JOIN t ON t.n = r.n + 1)
+SELECT skill, step_key, seq, text, masked FROM r WHERE n = (SELECT count(*) FROM tool) AND instr(masked, '⟦ツール⟧') > 0;
+-- ツールの名前の直後が、有無、導入、版を言う形の文は、止める。使う共通の step の名前を出す
 CREATE VIEW tool_direct_hit(rule, skill, target) AS
 WITH f(form, step_name) AS (VALUES
-  ('⟦道具⟧ が見つかりません', '前提ツールがあるかを探す'), ('⟦道具⟧ がない', '前提ツールがあるかを探す'), ('⟦道具⟧ がありません', '前提ツールがあるかを探す'), ('⟦道具⟧ の版', '前提ツールがあるかを探す'),
-  ('⟦道具⟧ をインストール', '不足している前提ツールをインストールする'), ('⟦道具⟧ を導入', '不足している前提ツールをインストールする'))
-SELECT DISTINCT '道具の有無、導入、版を言う文に、道具の名前を直に書いている。共通の step「' || f.step_name || '」を使う', m.skill, m.step_key || ': ' || m.text
+  ('⟦ツール⟧ が見つかりません', '前提ツールがあるかを探す'), ('⟦ツール⟧ がない', '前提ツールがあるかを探す'), ('⟦ツール⟧ がありません', '前提ツールがあるかを探す'), ('⟦ツール⟧ の版', '前提ツールがあるかを探す'),
+  ('⟦ツール⟧ をインストール', '不足している前提ツールをインストールする'), ('⟦ツール⟧ を導入', '不足している前提ツールをインストールする'))
+SELECT DISTINCT 'ツールの有無、導入、版を言う文に、ツールの名前を直に書いている。共通の step「' || f.step_name || '」を使う', m.skill, m.step_key || ': ' || m.text
 FROM tool_masked m JOIN f ON instr(m.masked, f.form) > 0;
 -- 章 99: スキルに要るのに、行がない表。もとの行がないと、その表から始まる決まりが 0 件になり、満たしたように見えるので、行がないこと自体を違反にする。新のスキルだけ(取り込みの終わりは、全部のスキルを新とみなす)
 CREATE VIEW required_row_bad AS
@@ -4546,8 +4548,8 @@ UNION ALL
 -- 69. 新のスキルの step の文は、山かっこの値(<…>)を、登録した名前だけで書く(1 つずつ、全部を見る)
 SELECT 'step の文に、登録していない山かっこの値がある', r.skill, r.step_key || ' の ' || r.seq || ' 行目: ' || substr(r.left_text, instr(r.left_text, '<'), 40) FROM raw_value_left r
 UNION ALL
--- 68. 新のスキルの guide.html は、案内を作る道具が作る(部品として持たない。中身は、表 guide_build が持つ)
-SELECT 'guide.html を、部品として持つ', f.skill, f.path FROM skill_file f JOIN skill_side x ON x.skill = f.skill AND x.side = '新' WHERE f.path = 'guide.html' AND f.source <> 'ほかの道具が作る'
+-- 68. 新のスキルの guide.html は、案内を作るスクリプトが作る(部品として持たない。中身は、表 guide_build が持つ)
+SELECT 'guide.html を、部品として持つ', f.skill, f.path FROM skill_file f JOIN skill_side x ON x.skill = f.skill AND x.side = '新' WHERE f.path = 'guide.html' AND f.source <> 'ほかのスクリプトが作る'
 UNION ALL
 -- 67. .txt の見本のファイルは、構成.md の見本の表の「見せる字」を、中身に持つ(「なし」の行を除く。表の区切りの「\|」は、「|」に戻して比べる)。.html の見本は、画面を開いてから字が出る物があるので、ブラウザで開いた記録がないと決まらない。ここでは見ない
 SELECT '見本のファイルに、見せる字がない', s.skill, s.path || ': ' || s.shown FROM skill_sample s JOIN skill_file f ON f.skill = s.skill AND f.path = s.path JOIN component p ON p.name = f.component JOIN content_body c ON c.hash = p.hash
@@ -4749,7 +4751,7 @@ CREATE TABLE list_item_phase (
 ) STRICT, WITHOUT ROWID;
 -- 一覧のページの物が当たる、観点。1 行が、物と、観点の組。
 CREATE TABLE list_item_view (
-  item TEXT NOT NULL REFERENCES list_item(id) ON UPDATE CASCADE ON DELETE CASCADE, view_name TEXT NOT NULL REFERENCES list_view(name) ON UPDATE CASCADE, seq INTEGER NOT NULL,  -- 列の名前を view にしないのは、SQL の予約語で、SQL を調べる道具 sqlfluff が読めないため
+  item TEXT NOT NULL REFERENCES list_item(id) ON UPDATE CASCADE ON DELETE CASCADE, view_name TEXT NOT NULL REFERENCES list_view(name) ON UPDATE CASCADE, seq INTEGER NOT NULL,  -- 列の名前を view にしないのは、SQL の予約語で、SQL を調べるコマンド sqlfluff が読めないため
   PRIMARY KEY (item, view_name)
 ) STRICT, WITHOUT ROWID;
 
@@ -5760,7 +5762,7 @@ BEGIN SELECT RAISE(ABORT, '指す先のないスクリプトの行が残って�
 CREATE TRIGGER skill_version_fk_on BEFORE INSERT ON skill_version WHEN NOT EXISTS (SELECT 1 FROM legacy_load) AND NOT EXISTS (SELECT 1 FROM sf_fk_check_later) AND (SELECT p.foreign_keys FROM pragma_foreign_keys p) = 0
 BEGIN SELECT RAISE(ABORT, '外部キーが無効の接続では、版を登録できない'); END;
 
--- ---- AI が読んで答える問い(番号 88〜111 のうち、今ある AI の項目とまとめた 5 個(92、93、108、109、110)を除く 19 個)。道具と事実の収集が拾えない形を、AI が読む。87 番は、空けてある ----
+-- ---- AI が読んで答える問い(番号 88〜111 のうち、今ある AI の項目とまとめた 5 個(92、93、108、109、110)を除く 19 個)。検査のプログラムと事実の収集が拾えない形を、AI が読む。87 番は、空けてある ----
 INSERT INTO must_check(id, rule, cond, place, how, command, view_name, scope_note) VALUES
   (88, '書き方 2-3', 'AI: 参照形式のリンクの定義、HTML の a と img の src、素の文に書いたファイル名が指す先は、スキルのフォルダに実物があり、SKILL.md から 1 段でたどれるか', '品質', 'AI の指摘', NULL, '要らない文', '元のキー: 書き方2-3#2'),
   (89, '書き方 2-4', 'AI: 文、コマンド、スクリプトが組み立てるパスのうち、scripts、references、assets、samples、.tools、ドライブ名で始まらない相対パスと、文字コードや変数から作る区切りは、どの OS でも同じ場所を指す書き方か', '品質', 'AI の指摘', NULL, '要らない文', '元のキー: 書き方2-4#1'),
@@ -5768,7 +5770,7 @@ INSERT INTO must_check(id, rule, cond, place, how, command, view_name, scope_not
   (91, '書き方 10-4', 'AI: スクリプトは、別名の import、変数のコマンド名、sh などを通して、そのスキルが登録したツールの外のプログラムを実行していないか', '安全性', 'AI の指摘', NULL, '安全', '元のキー: 書き方10-4#1'),
   (94, '雛形 3-6', 'AI: 扱わない依頼は、このスキルの目的に近く頼まれうる依頼か。扱えない入力は、入力の表の中止の条件と同じ意味か。英語の見出しのスキルでは、対応する章がこの 2 つを持つか', '品質', 'AI の指摘', NULL, '要らない文', '元のキー: 雛形3-6#1'),
   (95, '雛形 4-4', 'AI: phase の境目で受け渡すと登録した値は、step の文が実際に作り、後の phase が実際に使う物か', '品質', 'AI の指摘', NULL, '要らない文', '元のキー: 雛形4-4#0'),
-  (96, '雛形 7-1', 'AI: step の文と step の外の手順の文に、1 文で 2 つ以上の動作を言う文や、1 行に 2 文を書いた所がないか(動作を数える道具が 1 つと数えた文も読む)', '品質', 'AI の指摘', NULL, '要らない文', '元のキー: 雛形7-1#1'),
+  (96, '雛形 7-1', 'AI: step の文と step の外の手順の文に、1 文で 2 つ以上の動作を言う文や、1 行に 2 文を書いた所がないか(動作を数えるスクリプトが 1 つと数えた文も読む)', '品質', 'AI の指摘', NULL, '要らない文', '元のキー: 雛形7-1#1'),
   (97, '雛形 7-2', 'AI: 「データ」「情報」「内容」「結果」以外の、「など」「処理する」「確認する」「整理する」のような語は、何の何をするかが同じ文か直前の見出しで決まるか。step の外の文の「データ」などにも「何の」があるか', '品質', 'AI の指摘', NULL, '要らない文', '元のキー: 雛形7-2#0'),
   (98, '書き方 6-3', 'AI: AI が書くか変えるファイルは、全部、出力か中間成果物の表にあるか', '品質', 'AI の指摘', NULL, '要らない文', '元のキー: 書き方6-3#1'),
   (99, '書き方 6-6', 'AI: テストが再実行していない書き込み(AI の書き込み、node 以外の子プロセス、DB を使う書き手)は、中身が同じときに書かず、人のファイルを上書きする前に確かめるか', '安全性', 'AI の指摘', NULL, '安全', '元のキー: 書き方6-6#1'),
@@ -6575,7 +6577,7 @@ INSERT INTO audit_rule(rule, hit, how, doc, no, body, why) VALUES
   ('指す中止のない、理由の種類の行', '*', '一覧だけ', NULL, NULL, NULL, 'DB の登録の行の有無を言う決まりで、2 つの別々の判定が、規約の原文は求めていないとした'),
   ('どのスキルも使わない共通のファイル', '*', '一覧だけ', NULL, NULL, NULL, 'DB の登録の行の有無を言う決まりで、2 つの別々の判定が、規約の原文は求めていないとした');
 -- 表の形の版。表の形を変えるたびに 1 つ上げる。直すコマンドは、置き場の DB の版がこの値と違うときに、何も変えずに止まる。
-INSERT INTO sf_meta(key, value) VALUES('表の形の版', '89');
+INSERT INTO sf_meta(key, value) VALUES('表の形の版', '91');
 
 
 -- ======================================================================
@@ -6982,9 +6984,11 @@ INSERT INTO rule_text(doc, no, body) VALUES
   ('文章', '1-18', '| 一切〜しません、勝手には〜しません | 読む人が心配していることを書き、ほかは消す |'),
   ('文章', '1-18', '| 印、目印、しるし | 指している物の名前(番号、記号、ラベル、波線、属性、記録、空欄)で書く。見つけた物を示すときは「赤い字で示す」、残すときは「〜と記録する」と書く |');
 INSERT INTO fresh_word(word, message, doc, no, body) VALUES
-  ('機能', '動詞の後の「機能」は、指している物の名前で書く。AI のツールは「ファイルを読むツール」のような雛形の呼び方、コマンドの道具は「命令」かコマンドの名前、文書にある使い方は「書き方」と書く。アプリかスキルが使う人に提供する機能は、「機能」のままでよい。', NULL, NULL, NULL),
+  ('記入用紙', '「記入用紙」は使わず、指している物の名前で書く。ファイルは、「スキルの中身を書いた JSON ファイル」のように、中に書く内容と形式を書く。', NULL, NULL, NULL),
+  ('道具', '「道具」は使わず、指している物の名前で書く。コマンドはコマンドの名前、スクリプトはファイル名、npm パッケージはパッケージの名前、AI のツールはツールの名前を書く。1 つの名前に決まらないときは、「コマンド」「スクリプト」「npm パッケージ」「AI のツール」「前提ツール」のように、種類を書く。', NULL, NULL, NULL),
+  ('機能', '動詞の後の「機能」は、指している物の名前で書く。AI のツールは「ファイルを読むツール」のような雛形の呼び方、コマンドは「命令」かコマンドの名前、文書にある使い方は「書き方」と書く。アプリかスキルが使う人に提供する機能は、「機能」のままでよい。', NULL, NULL, NULL),
   ('機能', 'ツールは、雛形の呼び方(サブエージェントを起動するツール など)で書く。', NULL, NULL, NULL),
-  ('機能', '「その機能」は、前に出た物の名前で書く。AI のツールはそのツールの名前、コマンドの道具は「その命令」、文書にある使い方は「その書き方」と書く。', NULL, NULL, NULL),
+  ('機能', '「その機能」は、前に出た物の名前で書く。AI のツールはそのツールの名前、コマンドは「その命令」、文書にある使い方は「その書き方」と書く。', NULL, NULL, NULL),
   ('照らす', '「照らす」は、何をするかで書く。値や返り値が決まった形に合うかを見るときは「〜に合うかを確かめる」、2 つの文を比べるときは「〜と比べる」、決まりを読んで判断するときは「〜の決まりを読み」、2 つの記述のどちらを採るかを言うときは「どちらを正しいとみなすか」、規約の全部と文書を 1 件ずつ比べるときは「突き合わせる」と書く。', NULL, NULL, NULL),
   ('渡す文', '「渡す文」は、だれへの、何の文かを書く。AI の担当への指示は「レビュアーへの指示」「サブエージェントへの指示」、人への依頼は「実装の担当への依頼の文」、資料の中の文は「後に続く業務へ渡すものを書いた文」のように書く。', NULL, NULL, NULL),
   ('効く', '「効きます」は使わず、何が起きるかを書く。設定や決まりは「全部の画面に適用されます」のように、どこに適用されるかを書く。改善や工夫は「待ち時間が減る効果が出ます」のように、どんな効果が出るかを書く。', NULL, NULL, NULL),
@@ -7117,7 +7121,7 @@ INSERT INTO refuse_rule(rule, skip, doc, no, body) VALUES
   ('名前の最初の語が、決めた語の一覧にない', '', '書き方', '12-1', '名前の最初の語は、次の表の、スキルの役割に当たる行の英語の動詞とする。'),
   ('合格の条件が、「見るものが、状態。」の形でない', '', '雛形', '4-3', '`assets/合格の条件.md` は、phase ごとに「## phase <番号>」の章を持ち、章の下に、1 行に 1 つの条件を「- <見るもの>が、<数か有無か一致の状態>。」の形で書く。'),
   ('step 2-1 が、「依頼を読み取る」でない', '', '雛形', '4-2', 'phase 2 は、step「依頼を読み取る」を step 2-1 とし'),
-  ('道具の有無、導入、版を言う文に、道具の名前を直に書いている*', '', 'DB 登録', '3-1', 'すべての前提ツールに、同じ文を使う'),
+  ('ツールの有無、導入、版を言う文に、ツールの名前を直に書いている*', '', 'DB 登録', '3-1', 'すべての前提ツールに、同じ文を使う'),
   ('共有のテストが不合格*', '', 'DB 登録', '証跡-2', '動かした結果が不合格のときは、断る'),
   ('必要な物がないときに、聞かずに止まる(本文)', '', 'DB 登録', '3-2', '入れ方を伝えて止まる文と処理は、違反とする'),
   ('必要な物がないときに、聞かずに止まる(ファイル)', '', 'DB 登録', '3-2', '入れ方を伝えて止まる文と処理は、違反とする'),
@@ -7139,6 +7143,6 @@ CREATE VIEW sf_fact_refuse AS SELECT b.skill, b.content_hash, b.item, b.hit, r.n
 CREATE VIEW violation_list AS SELECT v.rule, v.skill, v.target FROM violation v
  WHERE NOT EXISTS (SELECT 1 FROM refuse_rule r WHERE v.rule GLOB r.rule AND (r.skip = '' OR v.target NOT GLOB r.skip))
 UNION ALL SELECT '中身が同じ step がほかのスキルにある', skill, step_key FROM step_print_same
-UNION ALL SELECT '検査の道具の当たり: ' || h.tool, h.skill, h.hit FROM scan_hit h JOIN skill_current c ON c.skill = h.skill AND c.content_hash = h.content_hash
+UNION ALL SELECT '検査のプログラムの当たり: ' || h.tool, h.skill, h.hit FROM scan_hit h JOIN skill_current c ON c.skill = h.skill AND c.content_hash = h.content_hash WHERE h.tool <> '書かない語' -- 表 ng_text の語は、違反を探すビュー violation の行で、もう出ている
 UNION ALL SELECT b.item || ' 番', b.skill, b.hit FROM sf_fact_bad b JOIN skill_current c ON c.skill = b.skill AND c.content_hash = b.content_hash
  WHERE b.at = '版' AND NOT EXISTS (SELECT 1 FROM refuse_rule r WHERE (b.item || ' 番') GLOB r.rule AND (r.skip = '' OR b.hit NOT GLOB r.skip));

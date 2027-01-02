@@ -1,4 +1,4 @@
-// 確かめる.mjs 道具: 共有の置き場がある PC では Nix の案内だけを出し、ない PC では npm のコマンドを出す
+// 確かめる.mjs 前提ツール: 共有の置き場がある PC では Nix の案内だけを出し、ない PC では npm のコマンドを出す
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,16 +7,16 @@ import { spawnSync } from 'node:child_process';
 import { runner, tmp } from './部品.mjs';
 
 const BROWSER = '@playwright/browser-chromium';
-const 道具 = [['parse5', '8.1.1', 'dist/index.js'], [BROWSER, '1.65.1', 'install.js']];
+const 前提ツール = [['parse5', '8.1.1', 'dist/index.js'], [BROWSER, '1.65.1', 'install.js']];
 const 作る = (t, names) => {
   const d = fs.realpathSync(tmp(t)), skill = path.join(d, 'skill'), shared = path.join(d, 'shared');
   fs.mkdirSync(path.join(shared, 'node_modules'), { recursive: true });
   fs.mkdirSync(skill);
-  const rows = 道具.filter(([n]) => names.includes(n)).map(([n, v, f]) => `| ${n} | スキルごとのツール | ${v} | ${f} | 2-1 |`);
+  const rows = 前提ツール.filter(([n]) => names.includes(n)).map(([n, v, f]) => `| ${n} | スキルごとのツール | ${v} | ${f} | 2-1 |`);
   fs.writeFileSync(path.join(skill, 'SKILL.md'), ['# 見本', '', '## 前提ツール', '', '| ツール | 区分 | 版 | 有無を見るファイル | そのツールのコマンドを実行する step |', '|---|---|---|---|---|', ...rows, ''].join('\n'));
   return { skill, shared, modules: path.join(skill, '.tools', 'node_modules') };
 };
-const 流す = ({ skill, shared }, ある, ...mode) => spawnSync(process.execPath, ['--no-warnings', runner, '道具', skill, ...mode], { encoding: 'utf8', env: { ...process.env, SKILL_TOOLS_SHARED: ある ? shared : path.join(shared, 'ない') } });
+const 流す = ({ skill, shared }, ある, ...mode) => spawnSync(process.execPath, ['--no-warnings', runner, '前提ツール', skill, ...mode], { encoding: 'utf8', env: { ...process.env, SKILL_TOOLS_SHARED: ある ? shared : path.join(shared, 'ない') } });
 const 置く = (modules, version) => {
   fs.mkdirSync(path.join(modules, 'parse5', 'dist'), { recursive: true });
   fs.writeFileSync(path.join(modules, 'parse5', 'package.json'), JSON.stringify({ version }));

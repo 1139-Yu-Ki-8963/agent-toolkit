@@ -6,12 +6,12 @@
 // 終了コード: 該当なし(import して使う部品)
 import { loadAjv } from '../確かめる.mjs';
 
-// Ajv 一式を読めるときは false、読めないときは理由「道具(.tools/)がない」。node:test の { skip: AJV_SKIP } にそのまま渡せる
+// Ajv 一式を読めるときは false、読めないときは理由「パッケージ(.tools/)がない」。node:test の { skip: AJV_SKIP } にそのまま渡せる
 export const AJV_SKIP = (() => {
   try {
     loadAjv();
     return false;
   } catch {
-    return '道具(.tools/)がない';
+    return 'パッケージ(.tools/)がない';
   }
 })();

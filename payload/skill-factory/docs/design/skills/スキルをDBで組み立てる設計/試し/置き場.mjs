@@ -12,7 +12,7 @@ import { beforeTypes, fillLine, newType, syncTypes } from '../確かめ/型.mjs'
 import { fast } from '../確かめ/速い接続.mjs';
 import { foldSteps, unfoldSteps } from '../確かめ/共通step.mjs';
 import { EXT, hooks } from './拡張.mjs';
-import { dbFile } from './設定.mjs'; // ほかの部品より先に読み込む(設定に書いた道具の場所を、環境変数に入れる)
+import { dbFile } from './設定.mjs'; // ほかの部品より先に読み込む(設定に書いたツールの場所を、環境変数に入れる)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -30,7 +30,7 @@ import { fillRuleColumns, scriptPath, stepCommands } from '../確かめ/規約�
 import { hit, keep, load, memo, save } from '../確かめ/控え.mjs';
 import { LIST_DIR, LIST_PAGE, LIST_WHY, hasList, importToolkit, toolkit, writeListPage } from '../ページ/置き場から作る.mjs';
 import { writeNeedRuns } from './ない状態で動かす.mjs';
-import { checkChanged, lintKey, rowKey, snapshot, storeFindings, textRows, textlintTool } from './文を調べる.mjs';
+import { WORD_COLS, checkChanged, findingAt, lintKey, rowKey, snapshot, storeFindings, textRows, textlintTool, wordKeys } from './文を調べる.mjs';
 import { TOKENIZER, actions, looseWords, sentences } from './文を調べる.mjs';
 import { collect, readSkillTree, safetyFindings } from './調べる.mjs';
 import { branchesOf } from '../確かめ/枝.mjs'; import { copySource } from './元と比べる.mjs';
@@ -86,14 +86,14 @@ export function open(home) {
 // 中身の行の hash が、body の SHA-256 と同じかを確かめる(SQLite に SHA-256 の関数がないので、コマンドが確かめる)
 function badHashes(db) { return q(db, 'SELECT hash, body FROM content WHERE file IS NULL').filter((r) => sha(Buffer.from(r.body)) !== r.hash).map((r) => r.hash); }
 
-// ひな形の版。guide.html を作る道具(generate-guide.mjs)と、その隣の assets/ の CSS と JS の中身の値。HTML のひな形、CSS、JS は、git のファイルのままで、DB には版だけを書く。スキルのフォルダの画面のファイルは、保存用/ のファイルが持ち、DB はパスとハッシュだけを持つ(画面のファイル.mjs)
+// ひな形の版。guide.html を作るスクリプト(generate-guide.mjs)と、その隣の assets/ の CSS と JS の中身の値。HTML のひな形、CSS、JS は、git のファイルのままで、DB には版だけを書く。スキルのフォルダの画面のファイルは、保存用/ のファイルが持ち、DB はパスとハッシュだけを持つ(画面のファイル.mjs)
 export function templateVersion() {
   const gen = process.env.GUIDE_GENERATOR; if (!gen || !fs.existsSync(gen)) stop('guide.html を作る generate-guide.mjs の場所を、環境変数 GUIDE_GENERATOR で渡してください。');
   const assets = path.join(path.dirname(gen), '..', 'assets'); const h = crypto.createHash('sha256'); h.update(fs.readFileSync(gen));
   for (const f of fs.existsSync(assets) ? fs.readdirSync(assets).sort() : []) if (fs.statSync(path.join(assets, f)).isFile()) h.update(`${f}\0`).update(fs.readFileSync(path.join(assets, f)));
   return h.digest('hex').slice(0, 12);
 }
-// 動かしたスクリプトが落ちたときに、出力が「パッケージがない」と言う名前のうち、道具の置き場に本当にない物があれば、足りない道具として止める(スキルの中身の誤りと、道具の不足を、取り違えない)
+// 動かしたスクリプトが落ちたときに、出力が「パッケージがない」と言う名前のうち、ツールの置き場に本当にない物があれば、足りないツールとして止める(スキルの中身の誤りと、ツールの不足を、取り違えない)
 function missingIn(text, base) { const names = [...String(text ?? '').matchAll(/Cannot find (?:package|module) '((?:@[\w.-]+\/)?[\w][\w.-]*)/g)].map((m) => m[1]).filter((n) => !fs.existsSync(path.join(base, 'node_modules', n))); if (names.length) throw new MissingTool([...new Set(names)]); }
 // ---- DB の中身から、書き出すファイルの全部を作る(まだ書かない)。record が真のときは、guide.html を作った記録を DB に書く ----
 function render(db, dir, record = false) {
@@ -107,11 +107,11 @@ function render(db, dir, record = false) {
   // 共通のファイルは、スキルのフォルダの隣の「共通/」に、1 つだけ書く(スキルは、../共通/<パス> で読む)。guide.html を作る前に書く(見本を作るスクリプトが、共通のファイルを読むことがある)
   for (const at of placeDirs(db)) for (const [p, body] of buildCommonFiles(db)) writeSkillFile(path.join(dir, OUT, at, COMMON_DIR, p), p, body); // 置き場ごとに 1 つ
   // guide.html は、書き出したフォルダの SKILL.md、スクリプトの頭、構成.md、認定.json から、今の generate-guide.mjs が作る
-  // record が真のときだけ、案内を作る道具を動かして、作った中身を、表 guide_build に入れる。偽のとき(確かめ)は、DB の中身を、そのまま書き出す
+  // record が真のときだけ、案内を作るスクリプトを動かして、作った中身を、表 guide_build に入れる。偽のとき(確かめ)は、DB の中身を、そのまま書き出す
   // 作り直すのは、古い案内(作ったあとに、中身の値、検査の結果、ひな形のどれかが変わった物。ビュー guide_stale と同じ決まり)だけ。古くない案内は、表 guide_build の中身を、もう書き出してある
   /* 検査の行(表 sf_check)が 1 行もなければ、どのスキルのマークも空(ビュー guide_marks は、検査の行のあるマークだけを並べる)。大きいビューを読み解かない */ const nowMarks = record ? new Map(q(db, db.prepare('SELECT 1 FROM sf_check LIMIT 1').get() ? 'SELECT c.skill, c.content_hash, m.marks FROM skill_current c JOIN guide_marks m ON m.skill = c.skill' : "SELECT c.skill, c.content_hash, '' AS marks FROM skill_current c").map((r) => [r.skill, r])) : null; const made = record ? templateVersion() : null; const sameTemplate = record && db.prepare('SELECT version v FROM guide_template WHERE id = 1').get()?.v === made;
   const fresh = (skill) => { const b = db.prepare('SELECT content_hash, marks, template_version FROM guide_build WHERE skill = ?').get(skill); const n = nowMarks.get(skill); return sameTemplate && b && n && b.content_hash === n.content_hash && b.marks === n.marks && b.template_version === made; };
-  for (const f of record ? q(db, "SELECT skill FROM skill_file WHERE source = 'ほかの道具が作る' AND path = ? ORDER BY skill", GUIDE_HTML).filter((x) => !fresh(x.skill)) : []) {
+  for (const f of record ? q(db, "SELECT skill FROM skill_file WHERE source = 'ほかのスクリプトが作る' AND path = ? ORDER BY skill", GUIDE_HTML).filter((x) => !fresh(x.skill)) : []) {
     const gen = process.env.GUIDE_GENERATOR; if (!gen || !fs.existsSync(gen)) stop('guide.html を作る generate-guide.mjs の場所を、環境変数 GUIDE_GENERATOR で渡してください。');
     const at = path.join(dir, OUT, skillDir(db, f.skill));
     // 見本を作るコマンドが、スキルごとのツール(mustache など)を使うスキルがある。作る間だけ、共有の置き場のツールを、スキルのフォルダの .tools につなぐ(書き出すファイルには入れない)
@@ -123,7 +123,7 @@ function render(db, dir, record = false) {
     let r; try { r = spawnSync(process.execPath, [gen, from, path.join(at, GUIDE_HTML)], { encoding: 'utf8' }); } finally { if (beside) fs.rmSync(beside, { recursive: true, force: true }); if (linked) fs.rmSync(toolDir, { recursive: true, force: true }); }
     if (r.status !== 0) missingIn(r.stderr, shared);
     if (r.status !== 0) stop(`${f.skill} の guide.html を作れない(generate-guide.mjs の終了コード ${r.status}): ${(r.stderr || '').trim().split('\n').pop()}`);
-    // 見本の行が指す最終出力が、guide.html のカードの説明になっているかを確かめる(最終出力の名前だけを直すと、作る道具が、見本と出力を結び付けられなくなる)
+    // 見本の行が指す最終出力が、guide.html のカードの説明になっているかを確かめる(最終出力の名前だけを直すと、作るスクリプトが、見本と出力を結び付けられなくなる)
     const gaps = guideSampleGaps(db, f.skill, fs.readFileSync(path.join(at, GUIDE_HTML), 'utf8'));
     if (gaps.length) stop(`${f.skill} の guide.html に、最終出力の見本として出るはずの見本が、出ていない: ${gaps.join('、')}。最終出力の名前を直したときは、見本のファイルの名前と、最終出力の表の見分け方も直してください。`);
     if (record) {
@@ -236,10 +236,10 @@ export function writeScans(db, list, extra = new Map()) {
   if (!list.length) return; const at = nowStamp(); const rows = textRows(db, { bodies: true }); const users = new Map();
   for (const f of q(db, 'SELECT skill, component FROM skill_file WHERE component IS NOT NULL')) users.set(f.component, [...(users.get(f.component) ?? []), f.skill]);
   for (const f of q(db, 'SELECT DISTINCT u.skill, c.component FROM sf_skill_common u JOIN sf_common_file c ON c.path = u.path')) users.set(f.component, [...(users.get(f.component) ?? []), f.skill]); // 共通のファイルの指摘は、使うスキルの全部の指摘になる
-  const owner = new Map(rows.map((r) => [rowKey(r), r.tbl === 'component' ? users.get(r.pk) ?? [] : r.skill ? [r.skill] : []]));
+  const owner = new Map([...textRows(db, { cols: WORD_COLS }), ...rows].map((r) => [rowKey(r), r.tbl === 'component' ? users.get(r.pk) ?? [] : r.skill ? [r.skill] : []]));
   // 拡張が配る決まったファイルを、1 字も変えずに持つ部品は、書き手が直せないので、文の指摘をスキルに付けない
   const fixed = hooks.given?.() ?? new Set(); const given = new Set(rows.filter((r) => r.tbl === 'component' && r.col === 'body' && !r.pk.endsWith('.md') && fixed.has(r.text)).map(rowKey));
-  const found = q(db, "SELECT source, tbl, col, pk, text, message FROM finding WHERE source IN ('textlint', '切れたリンク')"); const imports = [...brokenImports(db)]; const cmds = commandFindings(db);
+  const found = q(db, "SELECT source, tbl, col, pk, text, message FROM finding WHERE source IN ('textlint', '書かない語', '切れたリンク') ORDER BY pk, line"); const imports = [...brokenImports(db)]; const cmds = commandFindings(db);
   const uses = Map.groupBy(q(db, 'SELECT skill, path, hash FROM sf_skill_common ORDER BY skill, path'), (r) => r.skill); // ビューは、1 本を聞いても全スキルの分をたどるので、1 回だけ聞く
   const side = new Map(q(db, 'SELECT skill, side FROM skill_side').map((r) => [r.skill, r.side]));
   const run = db.prepare('INSERT INTO scan_run(skill, content_hash, tool, ran_at, tool_version) VALUES(?,?,?,?,?)'); const hit = db.prepare('INSERT INTO scan_hit(skill, content_hash, tool, hit) SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM scan_hit x WHERE x.skill = ?1 AND x.content_hash = ?2 AND x.tool = ?3 AND x.hit = ?4)');
@@ -247,9 +247,9 @@ export function writeScans(db, list, extra = new Map()) {
     // 今の版と、これから登録する中身のほかの結果は、消す(旧のスキルの比べに使うのは、前の版の結果だけ)
     db.prepare("DELETE FROM scan_run WHERE skill = ?1 AND (content_hash IS NOT (SELECT c.content_hash FROM skill_current c WHERE c.skill = ?1) OR (content_hash = ?2 AND tool IN (SELECT name FROM scan_tool WHERE side <> '検査')))").run(skill, hash);
     const put = (tool, hits) => { run.run(skill, hash, tool, at, toolVersion(tool)); for (const h of hits) hit.run(skill, hash, tool, String(h)); }; // 切り詰めない(長い行の終わりにある指摘の文が消えると、前からある指摘と、新しい指摘を、見分けられない)
-    const mine = (source) => found.filter((f) => f.source === source && !(source === 'textlint' && given.has(rowKey(f))) && (owner.get(rowKey(f)) ?? []).includes(skill)).map(lintKey);
-    if (textlintTool()) put('textlint', mine('textlint')); // textlint がないときは、結果を書かない(トリガーが、版の登録を止める)
-    put('文に書いたパスの先', mine('切れたリンク')); put('import の先', imports.filter((v) => v.split(' | ')[1] === skill));
+    const mine = (source) => found.filter((f) => f.source === source && !(source === 'textlint' && given.has(rowKey(f))) && (owner.get(rowKey(f)) ?? []).includes(skill));
+    if (textlintTool()) put('textlint', mine('textlint').map(lintKey)); // textlint がないときは、結果を書かない(トリガーが、版の登録を止める)
+    put('書かない語', wordKeys(mine('書かない語'))); put('文に書いたパスの先', mine('切れたリンク').map(lintKey)); put('import の先', imports.filter((v) => v.split(' | ')[1] === skill));
     // 24、25 は、旧のスキルだけ指摘を書く。新のスキルは、ビュー sf_fact_bad が決めるので、動かした記録だけを書く
     const c = side.get(skill) === '新' ? [] : cmds.filter((x) => x.skill === skill); put('条件 25', c.map(findingKey)); put('条件 24', c.filter((x) => /curl|wget|ダウンロード/.test(x.rule)).map(findingKey));
     put('安全性の検出', safetyHits(db, skill, uses.get(skill) ?? []));
@@ -300,7 +300,7 @@ export function writeTrace(db, skill, hash, rows) {
   db.prepare("DELETE FROM sf_scan_file WHERE skill = ? AND content_hash = ? AND path = 'trace'").run(skill, hash); db.prepare("INSERT INTO sf_scan_file(skill, content_hash, path, file_hash, n) VALUES(?,?,'trace',?,?)").run(skill, hash, sha(JSON.stringify(rows)), rows.length);
   rows.forEach((r, i) => db.prepare("INSERT INTO sf_fact(skill, content_hash, path, seq, line, kind, val, num) VALUES(?,?,'trace',?,?,?,?,?)").run(skill, hash, i, r.line, r.kind, r.val, r.num));
 }
-// スキルの検査の事実を書く。条件の道具を動かしたこと(表 scan_run)と、道具が見つけた所(表 scan_hit)だけを書く。合否は、書かない(DB のビュー check_calc が計算する)
+// スキルの検査の事実を書く。条件の検査のプログラムを動かしたこと(表 scan_run)と、検査のプログラムが見つけた所(表 scan_hit)だけを書く。合否は、書かない(DB のビュー check_calc が計算する)
 // results は、[{ item, ok, evidence }]。判定できなかった条件(undecided)は、書かない
 export function writeFacts(db, skill, hash, results) {
   // 新に切り替えたあとに、版を登録していない中身は、事実の収集の記録を持たないので、ここで集める
@@ -314,7 +314,7 @@ export function writeFacts(db, skill, hash, results) {
     if (r.guide) { db.prepare('DELETE FROM guide_fact WHERE skill = ? AND content_hash = ?').run(skill, hash); db.prepare('INSERT INTO guide_fact(skill, content_hash, first_hash, second_hash, now_hash) VALUES(?,?,?,?,?)').run(skill, hash, r.guide.first, r.guide.second, r.guide.now ?? null); continue; }
     if (r.zip) { db.prepare('DELETE FROM zip_fact WHERE skill = ? AND content_hash = ?').run(skill, hash); db.prepare('INSERT INTO zip_fact(skill, content_hash, exit_code, message) VALUES(?,?,?,?)').run(skill, hash, r.zip.exit_code, r.zip.message); continue; }
     if (r.hits) { for (const h of r.hits) db.prepare('INSERT INTO scan_hit(skill, content_hash, tool, hit) SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM scan_hit x WHERE x.skill = ?1 AND x.content_hash = ?2 AND x.tool = ?3 AND x.hit = ?4)').run(skill, hash, tool, String(h).slice(0, 600)); continue; }
-    if (!r.ok) db.prepare('INSERT INTO scan_hit(skill, content_hash, tool, hit) VALUES(?,?,?,?)').run(skill, hash, tool, String(r.evidence || '道具が、合わない所を見つけた').slice(0, 600)); }
+    if (!r.ok) db.prepare('INSERT INTO scan_hit(skill, content_hash, tool, hit) VALUES(?,?,?,?)').run(skill, hash, tool, String(r.evidence || 'ツールが、合わない所を見つけた').slice(0, 600)); }
 }
 // 版の登録を、トリガーが止めたときに、止めた理由の全部を、表から読む(ツールの結果のないツール、ツールが見つけた所、違反を探すビュー、URL)
 // views が false のときは、違反を探すビューを見ない(関所が、全部のスキルの分を 1 回で見たあとに呼ぶとき)
@@ -326,7 +326,7 @@ export function blockers(db, skill, hash, { views = true, facts = null } = {}) {
   const fresh = new Set(q(db, 'SELECT tool, hit FROM scan_hit_fresh WHERE skill = ? AND content_hash = ?', skill, hash).map((r) => `${r.tool}\n${r.hit}`)); const mark = (h) => (fresh.has(`${h.tool}\n${h.hit}`) ? '(この直しで新しく増えた)' : ''); // 直しで新しく増えた指摘。これがあると、版の登録が止まる
   for (const h of q(db, "SELECT h.tool, t.what, t.item, h.hit FROM scan_hit h JOIN scan_tool t ON t.name = h.tool WHERE h.skill = ?1 AND h.content_hash = CASE WHEN EXISTS (SELECT 1 FROM scan_run r WHERE r.skill = ?1 AND r.tool = h.tool AND r.content_hash = ?2) THEN ?2 ELSE (SELECT l.content_hash FROM scan_last l WHERE l.skill = ?1 AND l.tool = h.tool) END AND t.side <> '検査' ORDER BY h.tool, h.hit", skill, hash)) {
     if (!h.item && h.hit.split('\t').length === 4) { // 文の検査の指摘は、直す行(表、主キー、列、行の番号)を、表 finding から読んで出す
-      const [tbl, col, text, message] = h.hit.split('\t'); const f = db.prepare('SELECT pk, line, rule FROM finding WHERE tbl = ? AND col = ? AND text = ? AND message = ? LIMIT 1').get(tbl, col, text, message);
+      const { tbl, col, message, at: f } = findingAt(db, h.hit);
       out.push(`外れ | ${h.tool}(${h.what}) | 表 ${tbl}、主キー ${f?.pk ?? '?'}、列 ${col}、${f?.line ?? '?'} 行目 | ${f?.rule ?? ''}: ${message}${mark(h)}`); continue; }
     const m = h.item && db.prepare('SELECT rule, cond FROM must_check WHERE id = ?').get(h.item); out.push(`外れ | ${m ? `${h.item} 番(${m.rule}) ${m.cond}` : `${h.tool}(${h.what})`} | ${h.hit.replace(/\t/g, ' / ')}${mark(h)}`); }
   const seen = at('事実の収集');
@@ -565,7 +565,7 @@ function apply(db, op, log) {
     need('skill', 'from', 'to'); const f = db.prepare('SELECT component FROM skill_file WHERE skill = ? AND path = ?').get(op.skill, op.from) ?? stop(`${op.skill} に ${op.from} がない`);
     const c = db.prepare('SELECT owner_skill FROM component WHERE name = ?').get(f.component);
     if (!c.owner_skill) stop(`${op.from} は共通の部品なので、1 本のスキルの中だけでは名前を変えられない`);
-    // 共通のファイルが、この名前を字で持つとき(例: 名前の決まった表を読む道具)は、1 本のスキルの中だけでは変えられない。同じ名前のファイルが共通のフォルダにもあるときは、その名前は共通の側の物なので、見ない
+    // 共通のファイルが、この名前を字で持つとき(例: 名前の決まった表を読むスクリプト)は、1 本のスキルの中だけでは変えられない。同じ名前のファイルが共通のフォルダにもあるときは、その名前は共通の側の物なので、見ない
     const base = path.posix.basename(op.from); if (base !== path.posix.basename(op.to) && !db.prepare("SELECT 1 FROM sf_common_file WHERE path = ?1 OR path GLOB '*/' || ?1").get(base)) for (const c of q(db, 'SELECT DISTINCT u.path, c.body FROM sf_skill_common u JOIN content_body c ON c.hash = u.hash WHERE u.skill = ?', op.skill)) if (wordRe(base).test(Buffer.from(c.body).toString('utf8'))) stop(`共通のファイル ${c.path} の中身が ${base} を指すので、1 本のスキルの中だけでは名前を変えられない`);
     // テストの登録の行と、人が読んで通した行は、書き換えられないので、消してから、名前だけを変えて入れる(renameSkill と同じ)
     const part = db.prepare('SELECT kind FROM need_test_part WHERE component = ?').get(f.component); db.prepare('DELETE FROM need_test_part WHERE component = ?').run(f.component); const reads = q(db, "SELECT * FROM need_read WHERE skill = ?1 AND place GLOB ?1 || '/*'", op.skill); db.prepare("DELETE FROM need_read WHERE skill = ?1 AND place GLOB ?1 || '/*'").run(op.skill); const reword = renamer(db, op);
@@ -645,7 +645,7 @@ function apply(db, op, log) {
     need('base'); const at = nowStamp(); let n = 0; for (const r of q(db, 'SELECT video AS p FROM sf_goal_video UNION SELECT poster FROM sf_goal_video')) { const f = path.join(op.base, r.p); const bytes = fs.existsSync(f) && fs.statSync(f).isFile() ? fs.statSync(f).size : 0; db.prepare('INSERT INTO sf_file_fact(path, bytes, seen_at) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET bytes = excluded.bytes, seen_at = excluded.seen_at').run(r.p, bytes, at); n++; }
     log.push(`動画と表紙のファイル ${n} 個を見て、事実を書いた`); return; }
   if (op.op === '検査の事実を登録する') {
-    // 検査のプログラムが渡すのは、事実(道具を動かしたことと、見つけた所)だけ。合否と、条件ごとの結果は、DB のビューが計算した値を、そのまま行にする
+    // 検査のプログラムが渡すのは、事実(検査のプログラムを動かしたことと、見つけた所)だけ。合否と、条件ごとの結果は、DB のビューが計算した値を、そのまま行にする
     need('skill', 'kind', 'facts'); const cur = db.prepare('SELECT version, content_hash FROM skill_current WHERE skill = ?').get(op.skill) ?? stop(`${op.skill} に、版の行がない`); writeFacts(db, op.skill, cur.content_hash, op.facts);
     const k = db.prepare('SELECT result, passed, failed, undecided FROM check_calc WHERE skill = ? AND kind = ?').get(op.skill, op.kind); const ranAt = op.ran_at ?? nowStampSec();
     if (k.result === '判定できない') { log.push(`${op.skill} の${op.kind}の検査は、DB の計算で「判定できない」(事実の足りない条件 ${k.undecided} 個)。検査の結果は、登録していない(事実は、登録した)`); return; }
@@ -817,23 +817,28 @@ function legacyDiffs(db, home) {
 }
 
 // ---- 始めるコマンドの本体。取り込んだ DB を、置き場に置き、取り込んだ版を、旧として保存する ----
-// 関所の、道具の決まり。違反のビューが 0 件になったあとで、道具と事実の収集を、新として動かし、当たりを返す
+// 関所の、検査のプログラムの決まり。違反のビューが 0 件になったあとで、検査のプログラムと事実の収集を、新として動かし、当たりを返す
 export function gateTools(db) {
   const list = pendingVersions(db); writeScans(db, list); writeNeedRuns(db, list); const facts = factBad(db); // 版の行は、関所を通ったあとで入れる
   // 返すのは [{ rule, skill, target }]。違反を探すビューは、関所(行.mjs の allRules)がもう見ているので、見ない
   return list.flatMap((s) => blockers(db, s.skill, s.hash, { views: false, facts }).map((b) => { const [kind, rule, ...rest] = b.split(' | '); return { rule: kind === '外れ' ? rule : `${kind}: ${rule}`, skill: s.skill, target: rest.join(' | ') || '(場所なし)' }; }));
 }
-// 版を入れる直前に、道具と事実の収集を書く(版のトリガーが、この記録を読む)
-// 取り込みは、今の版がないので、禁止語の指摘の全部を「新しく増えた」と見る。kept(スキルの名前) は、直す前の中身にあった textlint の指摘のキーの一覧を返す関数。今の中身に禁止語の指摘があるときだけ呼ぶ。返した指摘は断らない
+// 版を入れる直前に、検査のプログラムと事実の収集を書く(版のトリガーが、この記録を読む)
+// 取り込みは、今の版がないので、禁止語の指摘の全部を「新しく増えた」と見る。kept(スキルの名前) は、直す前の中身にあった指摘のキーの一覧を、{ textlint, 書かない語 } で返す関数。今の中身に禁止語の指摘があるときだけ呼ぶ。返した指摘は断らない
 // 参照の番号(⟦3⟧)は、前の step で参照を 1 つ増やすと、後ろの文の全部でずれる。番号だけが違う文は、直していない文なので、前からある指摘と見る
-const noRef = (hit) => hit.replace(/⟦\d+⟧/g, '⟦⟧');
-export const beforeStamp = (db, list, kept = () => []) => {
-  storeFindings(db); writeScans(db, list); writeNeedRuns(db, list); // 先に文を調べる。表 finding が空のまま道具の結果を書くと、指摘が 0 件だと記録される
-  const freshWords = ({ skill, hash }) => q(db, "SELECT hit FROM scan_hit_fresh WHERE skill = ? AND content_hash = ? AND tool = 'textlint' ORDER BY hit", skill, hash);
-  for (const s of list) { const { skill, hash } = s; const now = freshWords(s).map((r) => r.hit); if (!now.length) continue; const kept0 = kept(skill); if (!kept0.length) continue; const same = new Set(kept0.map(noRef)); const hits = [...kept0, ...now.filter((h) => same.has(noRef(h)))]; const old = sha(`直す前の中身\n${hash}`).slice(0, 12);
-    db.prepare("INSERT INTO scan_run(skill, content_hash, tool, ran_at, tool_version) VALUES(?,?,'textlint',?,?)").run(skill, old, nowStamp(), toolVersion('textlint')); const put = db.prepare("INSERT INTO scan_hit(skill, content_hash, tool, hit) VALUES(?,?,'textlint',?)"); for (const h of new Set(hits)) put.run(skill, old, h); }
+const noRef = (hit) => hit.replace(/⟦\d+⟧/g, '⟦⟧'); const WORD_TOOLS = ['textlint', '書かない語'];
+export const beforeStamp = (db, list, kept = () => null) => {
+  storeFindings(db); writeScans(db, list); writeNeedRuns(db, list); // 先に文を調べる。表 finding が空のまま検査のプログラムの結果を書くと、指摘が 0 件だと記録される
+  const freshWords = ({ skill, hash }) => q(db, "SELECT tool, hit FROM scan_hit_fresh WHERE skill = ? AND content_hash = ? AND tool IN ('textlint', '書かない語') ORDER BY tool, hit", skill, hash);
+  for (const s of list) {
+    const { skill, hash } = s; const now = freshWords(s); const before = now.length ? kept(skill) : null; if (!before) continue; const old = sha(`直す前の中身\n${hash}`).slice(0, 12);
+    for (const tool of WORD_TOOLS) {
+      const kept0 = before[tool] ?? []; if (!kept0.length) continue; const same = new Set(kept0.map(noRef)); const hits = [...kept0, ...now.filter((r) => r.tool === tool && same.has(noRef(r.hit))).map((r) => r.hit)];
+      db.prepare('INSERT INTO scan_run(skill, content_hash, tool, ran_at, tool_version) VALUES(?,?,?,?,?)').run(skill, old, tool, nowStamp(), toolVersion(tool)); const put = db.prepare('INSERT INTO scan_hit(skill, content_hash, tool, hit) VALUES(?,?,?,?)'); for (const h of new Set(hits)) put.run(skill, old, tool, h);
+    }
+  }
   // 断るのは、版のトリガー(skill_version_no_fresh_hit)。トリガーの文には場所が出ないので、ここで、場所を全部そろえて止める
-  const rows = list.flatMap((s) => freshWords(s).map(({ hit }) => { const [tbl, col, text, message] = hit.split('\t'); const pk = db.prepare('SELECT pk FROM finding WHERE tbl = ? AND col = ? AND text = ? AND message = ? LIMIT 1').get(tbl, col, text, message)?.pk ?? '?'; return `違反が残っている | ${s.skill} | 新しく増えた禁止語 | ${tbl} の ${pk}(${col}): ${text} → ${message}`; }));
+  const rows = list.flatMap((s) => freshWords(s).map(({ hit }) => { const { tbl, col, text, message, at } = findingAt(db, hit); return `違反が残っている | ${s.skill} | 新しく増えた禁止語 | ${tbl} の ${at?.pk ?? '?'}(${col}): ${text} → ${message}`; }));
   if (rows.length) throw Object.assign(new Error(`禁止語がある文が ${rows.length} 件あるので、登録できない。`), { rows });
 };
 // source は、取り込みの元(旧として残すフォルダ)。取り込みなしで始めるときは、渡さない
@@ -874,7 +879,7 @@ export function check(home) {
     for (const g of q(db, 'SELECT skill, reason FROM guide_stale')) diffs.push(`書き出し/${skillDir(db, g.skill)}/guide.html: 古い(${g.reason})`);
     for (const g of q(db, 'SELECT bundle, reason FROM bundle_guide_stale')) diffs.push(`${DIST}/${bundleGuideName(g.bundle)}: 古い(${g.reason})`);
     for (const g of q(db, 'SELECT bundle, template_version v FROM bundle_guide_build')) if (g.v !== bundleGuideVersion()) diffs.push(`${DIST}/${bundleGuideName(g.bundle)}: 古い(作ったあとに、ひな形が変わった)`);
-    const tv = db.prepare('SELECT version v FROM guide_template WHERE id = 1').get()?.v; if (tv && tv !== templateVersion()) diffs.push(`guide.html のひな形(作る道具と、その CSS と JS)が、guide.html を作ったあとに変わった。作り直すコマンドで、作り直してください。`);
+    const tv = db.prepare('SELECT version v FROM guide_template WHERE id = 1').get()?.v; if (tv && tv !== templateVersion()) diffs.push(`guide.html のひな形(作るスクリプトと、その CSS と JS)が、guide.html を作ったあとに変わった。作り直すコマンドで、作り直してください。`);
     render(db, staged);
     const walk = (base, rel = '') => (fs.existsSync(path.join(base, rel)) ? fs.readdirSync(path.join(base, rel), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(base, path.posix.join(rel, e.name)) : [path.posix.join(rel, e.name)])) : []);
     // 一覧のページは、作る部品(LIST_TOOLKIT)がないと比べられない。ここでは比べず、公開の前の確かめ(releaseCheck)が止める

@@ -12,7 +12,7 @@ if (!dir) fail(`設計フォルダ(schema.sql のあるフォルダ)の場所が
 export const DESIGN_DIR = path.resolve(dir);
 if (!fs.existsSync(path.join(DESIGN_DIR, '試し', '拡張.mjs'))) fail(`${DESIGN_DIR} に、拡張の口(試し/拡張.mjs)がない。差分/設計担当へ/ の差分を番号の順に当てた設計フォルダを指定する。`);
 process.env.SKILL_DESIGN_DIR = DESIGN_DIR;
-process.env.SKILL_EXTENSION = path.join(HERE, '用紙の拡張.mjs');
+process.env.SKILL_EXTENSION = path.join(HERE, '登録データの拡張.mjs');
 
 export const designFile = (file) => path.join(DESIGN_DIR, file);
 export const designUrl = (file) => pathToFileURL(designFile(file)).href;

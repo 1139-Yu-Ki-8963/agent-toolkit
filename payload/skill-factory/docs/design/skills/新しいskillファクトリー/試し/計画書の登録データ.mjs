@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: テスト計画書の用紙 1 枚から、計画書を登録する。必要な欄が抜けると、理由を付けて断り、DB を変えない
-// 引数: "<設計のフォルダ>" "<DB>" "<用紙のファイル>"(用紙がなければ、空の用紙を作る)
-// 読むもの: 設計のフォルダの SQL と 確かめ/テスト計画書/条件の一覧.md。 書くもの: 用紙、DB。 終了コード: 0 は用紙を作ったか登録した。1 は断った。2 は引数の誤り
+// 目的: テスト計画書の登録データ 1 枚から、計画書を登録する。必要な欄が抜けると、理由を付けて断り、DB を変えない
+// 引数: "<設計のフォルダ>" "<DB>" "<登録データのファイル>"(登録データがなければ、空の登録データを作る)
+// 読むもの: 設計のフォルダの SQL と 確かめ/テスト計画書/条件の一覧.md。 書くもの: 登録データ、DB。 終了コード: 0 は登録データを作ったか登録した。1 は断った。2 は引数の誤り
 import fs from 'node:fs'; import path from 'node:path';
-import { blankForm, explain, insertRow, openDesign, q, readForm, rowsOf } from './行の用紙.mjs';
+import { blankForm, explain, insertRow, openDesign, q, readForm, rowsOf } from './行の登録データ.mjs';
 
 const P = ['skill'];
 const PARTS = [
@@ -14,12 +14,12 @@ const PARTS = [
 ];
 // 表の中で、種類を持たない列の値は、DB の既定の値を使う。根拠の way は、そのケースの way を写す
 const [design, dbFile, formFile] = process.argv.slice(2);
-if (!formFile) { console.error('引数が足りない。node 計画書の用紙.mjs "<設計のフォルダ>" "<DB>" "<用紙のファイル>"'); process.exit(2); }
+if (!formFile) { console.error('引数が足りない。node 計画書の登録データ.mjs "<設計のフォルダ>" "<DB>" "<登録データのファイル>"'); process.exit(2); }
 const db = openDesign(design, dbFile);
-if (!fs.existsSync(formFile)) { fs.writeFileSync(formFile, blankForm(db, PARTS, [['スキル', 'テストするスキルの名前(DB に登録済みのもの)']])); console.log(`空の用紙を作った: ${formFile}`); process.exit(0); }
+if (!fs.existsSync(formFile)) { fs.writeFileSync(formFile, blankForm(db, PARTS, [['スキル', 'テストするスキルの名前(DB に登録済みのもの)']])); console.log(`空の登録データを作った: ${formFile}`); process.exit(0); }
 const list = path.join(design, '確かめ', 'テスト計画書', '条件の一覧.md');
 const conditions = new Map(fs.readFileSync(list, 'utf8').split('\n').map((l) => /^- [^|]*\| ([^|]*?) \| (\w+) \|/.exec(l)).filter(Boolean).map((m) => [m[2], m[1]]));
-let form; try { form = readForm(formFile); } catch (e) { console.log(`用紙を JSON として読めない: ${e.message}`); process.exit(1); }
+let form; try { form = readForm(formFile); } catch (e) { console.log(`登録データを JSON として読めない: ${e.message}`); process.exit(1); }
 const skill = form.スキル; const errors = [];
 const at = (where, table, row, fn) => { try { fn(); } catch (e) { errors.push(`${where}: ${explain(db, table, row, e, conditions)}`); } };
 db.exec('BEGIN');

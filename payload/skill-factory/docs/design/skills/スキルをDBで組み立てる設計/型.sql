@@ -23,7 +23,7 @@ CREATE TRIGGER sentence_type_form BEFORE INSERT ON sentence_type BEGIN
 CREATE TRIGGER sentence_type_no_change BEFORE UPDATE OF id, form, shape, origin, reason ON sentence_type
 WHEN NEW.id IS NOT OLD.id OR NEW.form IS NOT OLD.form OR NEW.shape IS NOT OLD.shape OR NEW.origin IS NOT OLD.origin OR NEW.reason IS NOT OLD.reason BEGIN
   SELECT RAISE(ABORT, '定型文の字、形、出どころ、理由は、あとから変えられない(新しい定型文を登録する)'); END;
--- 新しい定型文を登録したときに見た、似た定型文の上位 3 件(似方は 重複.mjs の比べ方で、道具が計算する)
+-- 新しい定型文を登録したときに見た、似た定型文の上位 3 件(似方は 重複.mjs の比べ方で、スクリプトが計算する)
 CREATE TABLE sentence_type_near (
   type_id INTEGER NOT NULL REFERENCES sentence_type(id) ON DELETE CASCADE, rank INTEGER NOT NULL CHECK (rank BETWEEN 1 AND 3),
   near_id INTEGER NOT NULL REFERENCES sentence_type(id), score REAL NOT NULL CHECK (score BETWEEN 0 AND 1.000001),
@@ -32,7 +32,7 @@ CREATE TABLE sentence_type_near (
 -- 定型文の、値の入る所。1 行が 1 か所(順番、名前、入る値の種類)。
 CREATE TABLE sentence_type_param (
   type_id INTEGER NOT NULL REFERENCES sentence_type(id) ON DELETE CASCADE, pos INTEGER NOT NULL CHECK (pos > 0), name TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('step', 'ファイル', '受け渡す値', '章', '道具', 'スキル', '数字', '終了コード', '字')),
+  kind TEXT NOT NULL CHECK (kind IN ('step', 'ファイル', '受け渡す値', '章', 'ツール', 'スキル', '数字', '終了コード', '字')),
   fit TEXT CHECK (length(fit) > 0), -- 値に入れてよい字の形(正規表現)。操作の決まった文だけが持つ。値の側に、別の言い方が混ざるのを止める
   PRIMARY KEY (type_id, pos), UNIQUE (type_id, name)
 ) STRICT, WITHOUT ROWID;
@@ -61,7 +61,7 @@ CREATE TABLE sentence_use (
 CREATE TABLE sentence_piece (
   line_id INTEGER NOT NULL, n INTEGER NOT NULL, pos INTEGER NOT NULL,
   hole INTEGER CHECK (hole >= 0), -- 引数の番号(sentence_type_param.pos)。0 は、文の前に付く「- 」や番号。NULL は、関数が断る
-  kind TEXT NOT NULL CHECK (kind IN ('step', 'ファイル', '受け渡す値', '章', '道具', 'スキル', '数字', '終了コード', '字')),
+  kind TEXT NOT NULL CHECK (kind IN ('step', 'ファイル', '受け渡す値', '章', 'ツール', 'スキル', '数字', '終了コード', '字')),
   literal TEXT, skill TEXT, ref_no INTEGER, value_name TEXT, input_name TEXT, output_name TEXT, artifact_name TEXT, tool TEXT REFERENCES tool(name) ON UPDATE CASCADE,
   skill_name TEXT REFERENCES skill(name) ON UPDATE CASCADE, component TEXT, chapter TEXT,
   PRIMARY KEY (line_id, n, pos),

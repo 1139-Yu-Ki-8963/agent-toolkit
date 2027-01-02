@@ -6,7 +6,7 @@
 //     op が「検証の事実を集める」の行({ vr, project, folder, skill: { 名前: 元の skill のフォルダ }, 会話の記録: [パス…] })と、「作る流れの事実を集める」の行({ work, 会話の記録: [パス…], 作業のフォルダ, factory })は、事実の表(vr_fact_*、mf_fact_*)を書く。この 2 つの表は、この op からだけ書ける。ほかの op と混ぜない
 //     op が「テスト計画書を登録する」の行({ skill, 計画, 行: [{ 表, 値, 条件 }], 確定 })は、テスト計画書の表を書き、「テストの判定を登録する」の行({ skill, ran_at, 全部, 判定: [{ case_no, judge_id, verdict }] })は、計画書のケースごとの判定を書いて、回を閉じる。版は増えない。ほかの op と混ぜない
 //     op が「手順と違う動きを集める」の行({ vr, round, 会話の記録, skillのフォルダ })は、会話の記録から事実を集めて、表 vr_deviation に書く
-//     直しの JSON の行のうち、op が「旧のスキルを取り込む」の行(dirs にスキルのフォルダ)は、置き場を新しく作る。欄 直す前(直す前のスキルのフォルダが並ぶ所。隣に 共通/)を書くと、そこにもある禁止語は断らず、増えた分だけを断る。op が「1 本を入れ替える」の行(dir にスキルのフォルダ)は、前に取り込んだスキルのうち、その 1 本だけを新しいフォルダの中身にして、全部を入れ直したときと同じ DB を作る。op が「AI の記録を受け取る」の行(記録 に、3 つの観点の、読んだ記録と指摘)は、先に受け取る。op が「検査を動かす」の行(skill と、kind に 安全性 か 品質)は、スキルの検査の道具を、今の版の中身で動かして、事実(動かしたことと、見つけた所)を登録する。合否は、DB が、事実から計算する。
+//     直しの JSON の行のうち、op が「旧のスキルを取り込む」の行(dirs にスキルのフォルダ)は、置き場を新しく作る。欄 直す前(直す前のスキルのフォルダが並ぶ所。隣に 共通/)を書くと、そこにもある禁止語は断らず、増えた分だけを断る。op が「1 本を入れ替える」の行(dir にスキルのフォルダ)は、前に取り込んだスキルのうち、その 1 本だけを新しいフォルダの中身にして、全部を入れ直したときと同じ DB を作る。op が「AI の記録を受け取る」の行(記録 に、3 つの観点の、読んだ記録と指摘)は、先に受け取る。op が「検査を動かす」の行(skill と、kind に 安全性 か 品質)は、スキルの検査のプログラムを、今の版の中身で動かして、事実(動かしたことと、見つけた所)を登録する。合否は、DB が、事実から計算する。
 //     op が「文を直す」と「型で文を直す」の行には、欄 before(直す前の文)が要る。ないときと、今の文と違うときは、今の文を出して止まる
 //     op が「sql」の、行を書き換えるか消す文(UPDATE、DELETE、ON CONFLICT DO UPDATE)にも、欄 before(その行の今の中身。{"表", "値"} の配列。なければ [])が要る。「物の形のファイルを決める」の欄 before は、今の形のファイルのパス(決めていなければ null)
 //     op が「新へ切り替える」「旧へ戻す」の行(skill、reason)は、書き出しの中身を、DB の行から作るか、旧として保存した中身にするかを、1 回で替える。「旧のスキルをフォルダに合わせる」の行(skill、dir、before(今の中身の値)、reason)は、旧へ戻している間の直しに使う
@@ -16,7 +16,7 @@
 //   --リンクを開く は、「旧のスキルを取り込む」のときに、外のページの URL を lychee で開いて(lychee が決められなかった URL は、curl の HEAD か GET で開き直す)、結果を登録する。付けないときは、外へつながない
 // 読むもの: <置き場>、直しの JSON。環境変数 CHECK_HISTORY、GUIDE_GENERATOR、SKILL_DATA_CHECK_TOOLS、SKILL_OUTPUT_CSS、TEXTLINT_BIN、TEXTLINT_CONFIG、LYCHEE_BIN、CURL_BIN、QUALITY_CHECK_PART、TEST_TOOLS_LIST、BREAK_SAMPLES_DIR(見本のフォルダ。省くと 確かめ/壊す見本)、BREAK_JOBS、BREAK_EACH_PROCESS
 // 書くもの: 「旧のスキルを取り込む」のときは、<置き場>/断られない欄.tsv(壊したデータの記録がない欄)と、<置き場>/元との違い.tsv(元のファイルと、書き出しの違い。違いがあっても、止めない)。<置き場>/skills.db、<置き場>/保存用/、<置き場>/書き出し/、<置き場>/下書き/、<置き場>/旧/、<置き場>/作り直す前のファイル/(--作り直す で消えるファイルの写し)(止まったときは、検査の結果のほかは、直す前のまま)
-// 終了コード: 0 は、登録したか、確かめて同じだった。1 は、外れがある、止まった、違うファイルがある、公開できない、のどれか。2 は引数の誤り。3 は、要る道具がない(「足りない道具: <名前>」と、入れてよいかを聞く質問と、答えごとの続け方を出す。DB も書き出しも、直す前のまま)
+// 終了コード: 0 は、登録したか、確かめて同じだった。1 は、外れがある、止まった、違うファイルがある、公開できない、のどれか。2 は引数の誤り。3 は、要るツールがない(「足りないツール: <名前>」と、入れてよいかを聞く質問と、答えごとの続け方を出す。DB も書き出しも、直す前のまま)
 // typescript を要る作業: 「旧のスキルを取り込む」「1 本を入れ替える」と、スクリプトのファイルを入れるか直す作業(まだ読んでいない中身のスクリプトがあるとき)
 // typescript を要らない作業: 文と行を直す、新へ切り替える、旧へ戻す、確かめる、作り直す(スクリプトを読んだ結果を、DB の表 script_read と保存用のテキストから使う)。node だけで動く。kuromojin がないときは、似た文の組(一覧に出すだけ)を計算せずに、そのことを出して続ける。「旧のスキルを取り込む」と、op「新しい定型文」と、違う理由の行(dup_reason、sentence_op_reason)を足す sql は、kuromojin も要る(似た組を見てから決めるため)
 import { openForms } from '../確かめ/文の形.mjs';
@@ -43,14 +43,14 @@ try {
   // ---- 旧のスキルを取り込んで、置き場を新しく作る ----
   if (take.length) {
     if (ops.length !== 1) { console.error('「旧のスキルを取り込む」と「1 本を入れ替える」は、ほかの直しと、1 回に混ぜられない。'); process.exit(2); }
-    needTools(['typescript', 'kuromojin']); // 取り込みは、全部のスクリプトを読み、似た文を比べ、共有のテストを動かすので、始めに、2 つの道具をまとめて確かめる(聞くのは 1 回)
+    needTools(['typescript', 'kuromojin']); // 取り込みは、全部のスクリプトを読み、似た文を比べ、共有のテストを動かすので、始めに、2 つのツールをまとめて確かめる(聞くのは 1 回)
     const { importHistoryRows, keptHits, loadAll, readCommon } = await import('../確かめ/共通.mjs'); const { readMany } = await import('../確かめ/並べて読む.mjs'); const { reasonLines } = await import('../確かめ/違う理由.mjs');
     // 「1 本を入れ替える」は、変わっていないスキルの結果を控えから使い、隣のフォルダに作ってから、通ったときだけ、置き場と入れ替える。断ったときは、置き場は前のまま。「旧のスキルを取り込む」は、控えを書くだけで、読まない
     const one = take[0].op === '1 本を入れ替える'; const at = one ? prepareOne(home, take[0]) : home; keep.dir = path.join(home, KEEP); keep.use = one; const root = take[0].root ?? path.dirname(path.resolve(take[0].dirs[0]));
     const skills = await readMany(take[0].dirs);
     // 欄 置き場({ "<dirs に書いたフォルダ>": "<置き場>" })に書いたスキルは、DB の中の名前に置き場を付ける。書かないスキルは、いつもの置き場に入る
     // 欄 直す前 は、直す前のスキルのフォルダが並ぶ所。そこにもある禁止語の指摘は断らず、増えた分だけを断る。書かないと、禁止語の指摘の全部を断る
-    let hits; /* 同じ名前のスキルが 2 つの置き場にあると、直す前のフォルダは 1 つなので、重ねて読まない */ const kept = () => { if (!take[0].直す前) return []; return (hits ??= keptHits([...new Set(skills.map((s) => path.join(take[0].直す前, s.own ?? s.name)))])); };
+    let hits; /* 同じ名前のスキルが 2 つの置き場にあると、直す前のフォルダは 1 つなので、重ねて読まない */ const kept = () => { if (!take[0].直す前) return null; return (hits ??= keptHits([...new Set(skills.map((s) => path.join(take[0].直す前, s.own ?? s.name)))])); };
     const places = take[0].置き場 ?? {}; for (const d of Object.keys(places)) if (!take[0].dirs.includes(d)) { console.error(`欄 置き場 のフォルダ ${d} が、dirs にない`); process.exit(2); }
     skills.forEach((s, i) => { s.own = s.name; s.place = places[take[0].dirs[i]] ?? ''; s.name = placedKey(s.name, s.place); if (s.model) s.model.name = s.name; }); const keys = skills.map((s) => s.name.normalize('NFC'));
     { const twice = keys.find((k, i) => keys.indexOf(k) !== i); if (twice) { console.error(`同じ置き場に、同じ名前のスキルが 2 本ある: ${twice}。片方の置き場を、欄 置き場 に書いてください。`); process.exit(1); } }
@@ -70,7 +70,7 @@ try {
     if (past) { const w = Object.entries(past.waiting); console.log(`検査の履歴: ${past.checks} 件(うち、今の版と同じ中身の値 ${past.withVersion} 件)と、指摘 ${past.problems} 件を入れた。今のスキルにない名前 ${past.retired.length} 個は、廃止のスキルとして登録した${past.retired.length ? `(${past.retired.join('、')})` : ''}。まだ取り込んでいないスキルの履歴は、入れていない: ${w.reduce((n, [, k]) => n + k, 0)} 件${w.length ? `(${w.map(([k, n]) => `${k} ${n} 件`).join('、')})` : ''}`); }
     // 取り込んだ版の書き出しを、元の全ファイルと 1 つずつ比べる。違いは、止めずに、置き場の 元との違い.tsv に全部の行を書く
     { const { files, rows } = sourceDiffs(take[0].dirs, root, path.join(home, OUT), skills.map((s) => (s.place ? path.posix.join(PLACE_DIR, s.place, s.own) : s.own.normalize('NFC')))); const f = path.join(home, '元との違い.tsv'); fs.writeFileSync(f, diffTable(rows)); const n = (h) => rows.filter((r) => r.how === h).length; const known = rows.filter((r) => ['guide.html', '認定.json'].includes(path.basename(r.path))).length;
-      console.log(`元のファイルとの違い: 元の ${files} ファイルのうち、書き出しと違う物 ${rows.length} 件(中身が違う ${n('中身が違う')}、書き出しにない ${n('書き出しにない')}、元にない ${n('元にない')})。うち、道具が作り直す guide.html と 認定.json が ${known} 件、そのほか ${rows.length - known} 件(全部の行: ${f})`); }
+      console.log(`元のファイルとの違い: 元の ${files} ファイルのうち、書き出しと違う物 ${rows.length} 件(中身が違う ${n('中身が違う')}、書き出しにない ${n('書き出しにない')}、元にない ${n('元にない')})。うち、スクリプトが作り直す guide.html と 認定.json が ${known} 件、そのほか ${rows.length - known} 件(全部の行: ${f})`); }
     // 断らずに一覧に出すだけの決まりの当たり(表 refuse_rule にない決まり)。全部の行は、置き場の 一覧に出す違反.tsv に書く
     fs.writeFileSync(path.join(home, '一覧に出す違反.tsv'), knownList(listed)); console.log(`一覧に出すだけの違反: ${listed.length} 件(全部の行: ${path.join(home, '一覧に出す違反.tsv')})`); { const { leftLines } = await import('../確かめ/行.mjs'); const d = openForms(dbPath(home), { readOnly: true }); console.log(leftLines(d).join('\n')); d.close(); } process.exit(0);
   }
@@ -118,4 +118,4 @@ try {
   if (r.ok) { for (const l of r.log) console.log(l); console.log(r.reports.length ? '直して、版を登録した。' : '直して、書き出した。'); process.exit(0); }
   for (const b of r.blockers) console.error(b);
   console.error(`版を登録していない。DB の中身も、書き出したファイルも、直す前のまま。止めたのは、DB のトリガー(${r.stopped.split('\n')[0]})。規約に合わない所: ${r.blockers.length} 件。`); process.exit(1);
-} catch (e) { /* 途中で包み直した知らせも、頭の「足りない道具: 」で見分ける */ if (e instanceof MissingTool || /^足りない道具: /.test(e.message)) { console.error(`${e.message}\n終了コード: 3`); process.exit(3); } console.error(`止まった。DB も、書き出したファイルも、直す前のまま。\n理由: ${e.message}`); process.exit(1); }
+} catch (e) { /* 途中で包み直した知らせも、頭の「足りないツール: 」で見分ける */ if (e instanceof MissingTool || /^足りないツール: /.test(e.message)) { console.error(`${e.message}\n終了コード: 3`); process.exit(3); } console.error(`止まった。DB も、書き出したファイルも、直す前のまま。\n理由: ${e.message}`); process.exit(1); }

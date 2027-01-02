@@ -14,10 +14,5 @@
       ]
     }
   },
-  "rules": {
-    "preset-ai-words-ja": {
-      "no-ai-words": { "dictionaryPath": "./ai-words-dict.json", "dictionaryMode": "override" },
-      "no-short-topic-comma": false
-    }
-  }
+  "rules": {}
 }

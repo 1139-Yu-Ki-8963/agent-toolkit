@@ -127,7 +127,7 @@ async function photosWith(c, draft, visit) {
   return out;
 }
 
-// 撮った画面の全体の写真から、CSS の px の範囲を切り出す道具を、スキルのツールのフォルダのブラウザで作る。scale は、写真の画素と CSS の px の比。
+// 撮った画面の全体の写真から、CSS の px の範囲を切り出す関数を、スキルのツールのフォルダのブラウザで作る。scale は、写真の画素と CSS の px の比。
 async function cropper(tools) {
   const browser = await launchChromium(tools, { headless: true });
   return {

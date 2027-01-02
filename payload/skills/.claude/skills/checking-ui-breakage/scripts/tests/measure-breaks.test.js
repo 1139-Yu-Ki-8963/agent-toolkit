@@ -565,7 +565,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       tj({ db: path.join(dir, 'target.json'), scope: '' }); assert.strictEqual(run(['--config-from', path.join(dir, 'target.json')]).status, 2);
       tj({ db: path.join(dir, 'target.json'), scope: 'table' }); assert.strictEqual(run(['--config-from', path.join(dir, 'target.json')]).status, 0); assert.strictEqual(read().scope, 'table');
     });
-    await t('--check は、tools.package.json の 8 つの道具のどれでも、入っていて版が一致するかを見る。版が違う、ないものは終了コード 1、一覧にない名前は 2', () => {
+    await t('--check は、tools.package.json の 8 つのパッケージのどれでも、入っていて版が一致するかを見る。版が違う、ないものは終了コード 1、一覧にない名前は 2', () => {
       const fake = fs.mkdtempSync(path.join(tmp, 'ck-')), vers = require('../../assets/tools.package.json').dependencies;
       for (const n of ['mustache', 'parse5', 'es-module-lexer']) {
         assert.strictEqual(run(['--check', fake, n]).status, 1, n + ' ない');

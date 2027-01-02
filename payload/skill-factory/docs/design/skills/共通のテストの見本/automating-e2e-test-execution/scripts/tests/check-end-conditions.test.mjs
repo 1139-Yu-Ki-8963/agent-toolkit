@@ -181,7 +181,7 @@ try {
   check('元の md が字のまま書いたパスワードがテストの注記と結果のファイルに写っていると、秘密の値が 1 で、値を出さない', code(rgv.stdout, '秘密の値') === '1' && rgv.stdout.includes('cases/結合/結合-TC-001.e2e.ts: 秘密の値が 1 種類ある') && rgv.stdout.includes('cases/結合/結果-2.md: 秘密の値が 1 種類ある') && !rgv.stdout.includes(PW), rgv.stdout.trim().replaceAll(PW, '<見張りの値>'));
 
   // 正常(実行しない行。例 1: 注文の合計の、2 つのブラウザの手順。承認が空): TC-002 はテストのファイルと実行した結果を持たないが、根拠の決まった提案の行を持つ。
-  const NR = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
+  const NR = 'テストケースの手順を、この e2e のパッケージではそのまま行えない';
   const skip = path.join(tmp, 'skip');
   makeOk(skip);
   fs.rmSync(path.join(skip, 'cases/結合/結合-TC-002.e2e.ts'));

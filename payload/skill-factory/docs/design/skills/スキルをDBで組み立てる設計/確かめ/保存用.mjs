@@ -51,7 +51,7 @@ export const NOT_SAVED = {
   scan_run: '事実。作り直すたびに、ツールで調べ直す', scan_hit: '事実。作り直すたびに、ツールで調べ直す', sf_scan_file: '事実。作り直すたびに、集め直す', sf_fact: '事実。作り直すたびに、集め直す', sf_css_master: '事実を集める前に、共通の CSS の元のファイルから書く',
   test_fact: '検査の事実。検査を動かし直して書く', zip_fact: '検査の事実。検査を動かし直して書く', guide_fact: '検査の事実。検査を動かし直して書く', sf_file_fact: 'PC ごとに違う事実(ファイルを見た記録)。公開の前に、書き直す',
   bundle_guide_build: 'zip ごとの案内の中身。作り直しのときに、今のデータとひな形で作り直す',
-  guide_build: '案内のページの中身。作り直しのときに、今の generate-guide.mjs で作り直す', guide_template: '案内を作る道具のひな形の版。作り直しのときに、書き直す',
+  guide_build: '案内のページの中身。作り直しのときに、今の generate-guide.mjs で作り直す', guide_template: '案内を作るスクリプトのひな形の版。作り直しのときに、書き直す',
   text_body: '文の本体。指す行(箇条書き、章の文、step の本文)と、shared_text の書き出しから、作り直す',
   ...Object.fromEntries(['sentence_line', 'sentence_use', 'sentence_piece'].map((t) => [t, '型を使う行と引数。ref の番号が作り直しで変わるので、読み込んだ文から分け直す(確かめ/型.mjs)'])),
   ...Object.fromEntries(['step_common', 'step_common_need', 'step_ask', ...['', '_choice', '_item', '_line', '_param', '_question', '_ref', '_route', '_target', '_text', '_value'].map((x) => `common_step${x}`)].map((t) => [t, '共通の step の表。step の中身は本文.jsonl にスキルごとに書き、作り直しでまとめ直す(確かめ/共通step.mjs)'])),

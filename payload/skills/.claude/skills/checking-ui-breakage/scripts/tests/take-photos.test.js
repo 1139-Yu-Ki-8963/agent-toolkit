@@ -21,7 +21,7 @@ const TOOLS = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', '
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'take-photos-test-'));
 let failed = 0;
 async function t(name, fn) { try { await fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
-// 写真の幅を、画像を扱う道具なしで確かめるため(PNG の 16 バイト目に幅がある)。
+// 写真の幅を、画像を扱うパッケージなしで確かめるため(PNG の 16 バイト目に幅がある)。
 const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
 
 (async () => {
@@ -64,7 +64,7 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
         assert.strictEqual(await page.evaluate(P.filled, { x: 0, y: 100, width: 100, height: 100 }), false);
         await page.close();
       });
-    await t('枠を求める引数は値なしの項目を持たず、切り出しの道具は、画素の倍率に合わせて全体の写真から切り出す', async () => {
+    await t('枠を求める引数は値なしの項目を持たず、切り出しの関数は、画素の倍率に合わせて全体の写真から切り出す', async () => {
       const args = [];
       // ブラウザを使わずに、枠を求める引数を取るため。
       await P.photosWith({ outDir: tmp }, { fixes: [] }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { if (f !== P.frames) return; args.push(o); return { rects: [], width: 100, height: 100 }; }, screenshot: async () => Buffer.from('x') }));

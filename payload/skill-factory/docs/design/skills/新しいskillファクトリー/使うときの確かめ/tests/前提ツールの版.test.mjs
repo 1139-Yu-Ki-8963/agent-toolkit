@@ -37,7 +37,7 @@ function put(dir, name, version, file, body = '') {
   fs.writeFileSync(path.join(at, file), body);
   fs.writeFileSync(path.join(at, 'package.json'), JSON.stringify({ name, version, main: file }));
 }
-const run = (...args) => spawnSync(process.execPath, [SCRIPT, '道具', ...args], { encoding: 'utf8' });
+const run = (...args) => spawnSync(process.execPath, [SCRIPT, '前提ツール', ...args], { encoding: 'utf8' });
 
 test('ある、ない、版違いの 3 つの状態と、ツールのフォルダのパス', () => {
   const dir = skill(BASE + own('ajv', '8.20.0', '`dist/ajv.js`'));
@@ -187,7 +187,7 @@ test('共有の置き場があるときは、.tools/node_modules をリンクに
   const env = { ...process.env, SKILL_TOOLS_SHARED: shared };
   assert.equal(sharedTools(env), shared.split(path.sep).join('/'));
   assert.equal(sharedTools({ SKILL_TOOLS_SHARED: path.join(tmp, 'ない') }), null);
-  const runShared = (...args) => spawnSync(process.execPath, [SCRIPT, '道具', ...args], { encoding: 'utf8', env });
+  const runShared = (...args) => spawnSync(process.execPath, [SCRIPT, '前提ツール', ...args], { encoding: 'utf8', env });
 
   const ok = skill(BASE + own('ajv', '8.20.0', '`dist/ajv.js`'));
   const r = runShared(ok);

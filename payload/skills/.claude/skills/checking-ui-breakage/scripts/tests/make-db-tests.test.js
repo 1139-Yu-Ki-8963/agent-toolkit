@@ -790,13 +790,13 @@ console.log(JSON.stringify(out));
     const c = normalOf(loginDb(), { clients: [{ id: 1, owner_id: 42, group_id: 3 }], groups: [{ gid: 3, gname: 'G' }] }, COLS, 'cols').columns;
     assert.deepStrictEqual([c.id, c.memo, c.name, c.gid, c.gname], [{ nullable: true, primaryKey: true, type: 'INTEGER' }, { nullable: true, primaryKey: false, type: 'TEXT' }, { nullable: false, primaryKey: false, type: 'TEXT' }, { nullable: false, primaryKey: true, type: 'INTEGER' }, { nullable: false, primaryKey: false, type: 'TEXT' }]);
   });
-  t('ふだんの 1 行を読むテストの雛形は、kit-rows.json に built と columns と目印の列の候補 marks を書く。測るテストの雛形は、測る道具に rowProbes の値の文字を渡す', () => {
+  t('ふだんの 1 行を読むテストの雛形は、kit-rows.json に built と columns と目印の列の候補 marks を書く。測るテストの雛形は、測るスクリプトに rowProbes の値の文字を渡す', () => {
     const n = M.templates()['ふだんの 1 行を読むテストの雛形'];
     assert.ok(n.includes('built: n.built === true') && n.includes('columns: await columnsOf(svc)') && n.includes('marks: await markCandidates(svc)'));
     assert.ok(M.templates()['測るテストの雛形'].includes('rows: rowProbes(VALUES, NORMAL)'));
   });
 
-  // 調べて合わせる部品(合わせ方 adjust.json、アダプタの 4 つの差し込み口、失敗の種類、調べる道具)を、偽の DB のサービスと偽の画面で確かめる。
+  // 調べて合わせる部品(合わせ方 adjust.json、アダプタの 4 つの差し込み口、失敗の種類、調べる関数)を、偽の DB のサービスと偽の画面で確かめる。
   const probe6 = String.raw`
 const lib = await import(process.argv[2]);
 const mode = process.argv[3];
@@ -908,12 +908,12 @@ console.log(JSON.stringify(out));
     assert.deepStrictEqual(P.skip, [null, null]);
     assert.deepStrictEqual([P.untagged, P.tagged], [null, { tag: 'not-shown', detail: { state: 'worst' } }]);
   });
-  t('調べる道具(DB が受け付けない): 採番なしの文字の主キーと、値なしを許さない列の値なしを挙げる。既定の値を持つ主キーは挙げない', () => {
+  t('調べる関数(DB が受け付けない): 採番なしの文字の主キーと、値なしを許さない列の値なしを挙げる。既定の値を持つ主キーは挙げない', () => {
     const P = run6('rejected', {});
     assert.deepStrictEqual(P.columns, [{ table: 'clients', column: 'id', why: '採番なしの主キー', type: 'TEXT' }, { table: 'clients', column: 'note', why: '値なし', type: 'TEXT' }]);
     assert.deepStrictEqual(P.withDefault, [{ table: 'clients', column: 'note', why: '値なし', type: 'TEXT' }]);
   });
-  t('調べる道具(行が出ない): 1 回目の絞り込みのあとに一覧が初めの表示に戻る見本の画面で、2 回目に出たことを書く。アダプタの 3 つの差し込み口を呼ぶ', () => {
+  t('調べる関数(行が出ない): 1 回目の絞り込みのあとに一覧が初めの表示に戻る見本の画面で、2 回目に出たことを書く。アダプタの 3 つの差し込み口を呼ぶ', () => {
     const P = run6('shown', {}, spyAdapter, goodKit());
     assert.deepStrictEqual(P.tries, [['narrow', false], ['narrow', true]]);
     assert.strictEqual(P.opens, 1);
@@ -926,7 +926,7 @@ console.log(JSON.stringify(out));
     const Q = run6('reopen', { 'adjust.json': { narrow: { tries: 1, waitMs: 300, reopen: false } } }, null, goodKit());
     assert.deepStrictEqual(Q.show, [true, 1, 2]);
   });
-  // 調べる道具(項目にない見出し): アイコンだけの列を持つ見本の画面を、ツールのフォルダの Chromium で開き、列ごとの holdsRowValue を確かめる。
+  // 調べる関数(項目にない見出し): アイコンだけの列を持つ見本の画面を、ツールのフォルダの Chromium で開き、列ごとの holdsRowValue を確かめる。
   const probe7 = String.raw`
 import { createRequire } from 'node:module';
 const lib = await import(process.argv[2]);
@@ -943,7 +943,7 @@ try {
 console.log(JSON.stringify(out));
 `;
   w(path.join(tmp, 'lib', 'probe7.mjs'), probe7);
-  t('調べる道具(項目にない見出し): アイコンだけの列を持つ見本の画面で、その列だけ holdsRowValue が false になる', () => {
+  t('調べる関数(項目にない見出し): アイコンだけの列を持つ見本の画面で、その列だけ holdsRowValue が false になる', () => {
     const dir = path.join(tmp, 'lib7'); const lib = path.join(dir, 'worst-case-lib.ts');
     writeLib(lib, JSON.stringify(M.buildKit(noFilter(), keyDb(), '前の形'), null, 2));
     w(path.join(dir, 'values.json'), '{"sets":{}}');
@@ -1309,7 +1309,7 @@ console.log(JSON.stringify(out));
     assert.deepStrictEqual(P.players.map(p => p.player_name), ['ＡＢＣＤＥＦＧ', '', 'あ', 'e2e-me0002', 'ＡＢＣ0003']);
   });
   t('目印が親の表にあるときは、目印を持つ親の行に結ぶ子の行を消してから、親の行を消し、件数が入れる前と同じになる', () => assert.strictEqual(P9.same, true));
-  t('測る道具に渡す値の文字は、一意の項目の列の文字の値だけを、置き換えない頭の文字にする(頭が 3 文字に足りない短い値と、数の値と、ほかの項目はそのまま)', () => assert.deepStrictEqual(P9.probes, [['ＡＢＣ', 'ボス'], ['42'], ['あ']]));
+  t('測るスクリプトに渡す値の文字は、一意の項目の列の文字の値だけを、置き換えない頭の文字にする(頭が 3 文字に足りない短い値と、数の値と、ほかの項目はそのまま)', () => assert.deepStrictEqual(P9.probes, [['ＡＢＣ', 'ボス'], ['42'], ['あ']]));
   t('目印の列があるときは、今までどおり目印で見分け、主キーの控えを書かない', () => {
     assert.strictEqual(P9.kept, null);
     assert.strictEqual(P9.keptAfter, null);
@@ -1376,7 +1376,7 @@ console.log(JSON.stringify(out));
     const Q = run9('filter2', db, MT(), MC([{ name: 'nickname', type: 'text' }]), 'insert', null, ITEMS, null, { kit: goodKit() });
     assert.strictEqual(Q.canNarrow, true);
   });
-  t('調べる道具(DB が受け付けない)は、子の表の親に結ぶ列を値なしに数えず、一意の列で DB に同じ値がある列を「一意の重なり」として挙げる', () => {
+  t('調べる関数(DB が受け付けない)は、子の表の親に結ぶ列を値なしに数えず、一意の列で DB に同じ値がある列を「一意の重なり」として挙げる', () => {
     const db = mDb(10); db.parent.unique.push({ column: 'no', maxLength: 'ない', evidence: goodDb().child.evidence });
     const tb = MT(); tb.players[0].no = 5;
     const P = run9('probe', db, tb, MC([{ name: 'nickname', type: 'text' }, { name: 'no', type: 'integer' }]), 'probe', [{ role: 'ボス', player_name: 'x', no: 5 }], ITEMS.concat([{ name: 'no', label: '番号' }]));

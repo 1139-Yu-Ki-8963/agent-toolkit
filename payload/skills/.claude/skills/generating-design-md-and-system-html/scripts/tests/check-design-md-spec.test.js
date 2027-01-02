@@ -18,7 +18,7 @@ process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 
 const SPEC = "# DESIGN.md spec\nversion: alpha\n";
 const SPEC_SHA = crypto.createHash("sha256").update(SPEC).digest("hex");
-const formText = (version, sha) => `# DESIGN.md の形\n\n## 元にした Google の仕様の版\n\n- 検査の道具: npm の \`@google/design.md\` の \`${version}\`\n- 仕様の版: \`version: alpha\`\n- 仕様の中身の sha256: \`${sha}\`(\`design.md spec\` が出す文の sha256)\n\n## ファイルの置き場と名前\n\n- sha256: \`${"0".repeat(64)}\`\n`;
+const formText = (version, sha) => `# DESIGN.md の形\n\n## 元にした Google の仕様の版\n\n- 検査のパッケージ: npm の \`@google/design.md\` の \`${version}\`\n- 仕様の版: \`version: alpha\`\n- 仕様の中身の sha256: \`${sha}\`(\`design.md spec\` が出す文の sha256)\n\n## ファイルの置き場と名前\n\n- sha256: \`${"0".repeat(64)}\`\n`;
 
 function makeTools(name, version) {
   const dir = path.join(D, name);
@@ -36,7 +36,7 @@ function writeForm(name, version, sha) {
 // --名前 値 の並びを、決まりの値の入力(名前:=値)にして呼ぶ。
 const run = (args) => spawnSync(process.execPath, [W, "決まり/まとめ.sql/check-design-md-spec.sql", "--事実", "tool-facts.mjs", ...args.flatMap((a, i) => (i % 2 ? [] : [`${a.slice(2)}:=${args[i + 1]}`]))], { encoding: "utf8" });
 let count = 0;
-// 版、形、記録をファイルにして決まりを呼び、出した JSON を返す(道具の版が null のときは、道具のない空のフォルダを渡す)。
+// 版、形、記録をファイルにして決まりを呼び、出した JSON を返す(パッケージの版が null のときは、パッケージのない空のフォルダを渡す)。
 function compare(latest, installed, form, record) {
   const id = `c${(count += 1)}`;
   const args = ["--tools", installed ? makeTools(id, installed) : fs.mkdtempSync(path.join(D, "empty-")), "--form", writeForm(`${id}.md`, form.formVersion, form.formSha256), "--latest", latest];
@@ -83,7 +83,7 @@ test("最新版が形の版と違い、記録もなければ、最新版を確�
   assert.strictEqual(r.latestCheckNeeded, true);
 });
 
-test("最新版を入れた道具で比べたときは、最新版を確かめる要はない", () => {
+test("最新版を入れたパッケージで比べたときは、最新版を確かめる要はない", () => {
   const r = compare("0.5.0", "0.5.0", FORM_OBJ);
   assert.strictEqual(r.latestCheckNeeded, false);
   assert.strictEqual(r.match, true);
@@ -118,14 +118,14 @@ test("sha256 が違えば一致しない", () => {
   assert.strictEqual(r.match, false);
 });
 
-test("道具が入っていなければ、入っている版と sha256 は null で、一致しない", () => {
+test("パッケージが入っていなければ、入っている版と sha256 は null で、一致しない", () => {
   const r = compare("0.4.0", null, FORM_OBJ);
   assert.strictEqual(r.specVersion, null);
   assert.strictEqual(r.sha256, null);
   assert.strictEqual(r.match, false);
 });
 
-test("入っている版と spec の sha256 を道具のフォルダから読む", () => {
+test("入っている版と spec の sha256 をツールのフォルダから読む", () => {
   const r = compare("0.4.0", "0.4.0", FORM_OBJ);
   assert.strictEqual(r.specVersion, "0.4.0");
   assert.strictEqual(r.sha256, SPEC_SHA);
@@ -138,7 +138,7 @@ test("記録のファイルがないか、形が違えば、記録がないも�
   assert.strictEqual(compare("0.5.0", "0.4.0", FORM_OBJ, { version: "0.5.0", sha256: SPEC_SHA }).recordedVersion, "0.5.0");
 });
 
-test("形の版の道具で一致し、最新版が形の版なら、JSON を出して終了コード 0", () => {
+test("形の版のパッケージで一致し、最新版が形の版なら、JSON を出して終了コード 0", () => {
   const r = run(["--tools", makeTools("tools-ok", "0.4.0"), "--form", writeForm("ok.md", "0.4.0", SPEC_SHA), "--latest", "0.4.0\n"]);
   assert.strictEqual(r.status, 0);
   const j = JSON.parse(r.stdout);
@@ -146,7 +146,7 @@ test("形の版の道具で一致し、最新版が形の版なら、JSON を出
   assert.strictEqual(j.latest, "0.4.0");
 });
 
-test("道具が空のフォルダのときは、入れてよいかを聞く step へ進む終了コード 8", () => {
+test("パッケージが空のフォルダのときは、入れてよいかを聞く step へ進む終了コード 8", () => {
   const r = run(["--tools", fs.mkdtempSync(path.join(D, "none-")), "--form", writeForm("none.md", "0.4.0", SPEC_SHA), "--latest", "0.4.0"]);
   assert.strictEqual(r.status, 8, r.stderr);
   assert.match(r.stderr, /1 回だけ聞き、入れて/);
@@ -179,14 +179,14 @@ test("最新版を入れた一時のフォルダで仕様が同じなら終了�
   assert.strictEqual(JSON.parse(r.stdout).specVersion, "0.5.0");
 });
 
-test("--write-record は、道具が最新版で仕様が同じときだけ記録を書いて終了コード 0", () => {
+test("--write-record は、パッケージが最新版で仕様が同じときだけ記録を書いて終了コード 0", () => {
   const rec = path.join(D, "written-record.json");
   const r = run(["--tools", makeTools("tools-write", "0.5.0"), "--form", writeForm("write.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--write-record", rec]);
   assert.strictEqual(r.status, 0, r.stderr);
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(rec, "utf8")), { version: "0.5.0", sha256: SPEC_SHA });
 });
 
-test("--write-record は、道具の版が最新版でないときに、記録を書かずに終了コード 1 と中止の 2 行", () => {
+test("--write-record は、パッケージの版が最新版でないときに、記録を書かずに終了コード 1 と中止の 2 行", () => {
   const rec = path.join(D, "not-written.json");
   const r = run(["--tools", makeTools("tools-wrong", "0.4.0"), "--form", writeForm("wrong.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--write-record", rec]);
   assert.strictEqual(r.status, 1);

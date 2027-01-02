@@ -24,7 +24,7 @@ const SK = path.join(HERE, '..');
 const REAL = readTemplates()[0];
 const TOOLS = path.join(SK, '..', '.tools');
 const HAS_TOOLS = fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js'));
-const SKIP = HAS_TOOLS ? false : '道具(.tools/)がない';
+const SKIP = HAS_TOOLS ? false : 'パッケージ(.tools/)がない';
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-pipeline-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const node = (script, ...args) => spawnSync(process.execPath, [path.join(SK, script), ...args], { encoding: 'utf8' });

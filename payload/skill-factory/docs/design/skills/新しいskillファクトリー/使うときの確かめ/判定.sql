@@ -1,6 +1,6 @@
 -- 使い方: node 確かめる.mjs 判定.sql --終了 形=2 --終了 もと=2 形=<形のファイル(JSON Schema)> 結果=<AI の判定の JSON> [もと=<もとの一覧の JSON> 鍵:=<行を対にする欄の名前>]
 -- AI の判定の JSON が、形のファイルに合うかの合否。一覧の判定では、もとの一覧の行が 1 回ずつあるかと、引用の欄(形のファイルの description が「引用」の欄)の文が、鍵が同じもとの行にあるかも確かめる。
--- 形のファイルは、記入用紙から作る形だけを読む(最上位は object か array、各行は object、欄は string か integer と enum、minLength)。ほかの書き方は、判定できない(終了コード 2)
+-- 形のファイルは、登録データから作る形だけを読む(最上位は object か array、各行は object、欄は string か integer と enum、minLength)。ほかの書き方は、判定できない(終了コード 2)
 -- 断るのは、確かめる.mjs の表「合格」のトリガー。比べる前に、空白の並びを 1 つにそろえる
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES ('形'), ('結果');

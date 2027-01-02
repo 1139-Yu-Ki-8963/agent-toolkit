@@ -6,7 +6,7 @@
 -- 終了: 0 は同じ。1 は、ファイルがないか、中身が違うか、形に合わない。2 は呼び出しの誤りか、記録と範囲を読めないか形に合わない。127 は、形の確かめを動かせない
 -- 2 つ以上の step が使う理由: 引数の違い
 CREATE TABLE 要る入力(名前 TEXT);
-CREATE TABLE 文(次 TEXT, 再 TEXT, 道具 TEXT);
+CREATE TABLE 文(次 TEXT, 再 TEXT, 直す TEXT);
 INSERT INTO 文 VALUES ('出力先に書くほかの処理がないかを確かめてから、もう一度依頼する', 'もう一度依頼する。一時フォルダのファイルは、スキルが作り直す', '理由の行が示す原因を除いてから、もう一度依頼する');
 CREATE VIEW 道(名, p) AS SELECT substr(名前, 1, length(名前) - 3), 値 FROM 値 WHERE 名前 IN ('記録のパス', '範囲のパス');
 CREATE VIEW 記 AS SELECT 中身 AS v FROM ファイル WHERE 名前 = '記録';
@@ -28,7 +28,7 @@ CREATE VIEW 外(順, 場所, 理由, 直し方, 終了) AS
   UNION ALL SELECT f.順, f.p,
       iif(f.r ->> 'code' > 1, f.p || ' の形を確かめられない(' || s.s || ')',
         iif(f.型 = '記録', f.p || ' が、形のファイル ' || f.形 || '.schema.json に合わない(' || s.s || ')', f.p || ' が形に合わない(' || s.s || ')')),
-      iif(f.r ->> 'code' > 1, 文.道具, iif(f.型 = '記録', 文.再, 文.次)),
+      iif(f.r ->> 'code' > 1, 文.直す, iif(f.型 = '記録', 文.再, 文.次)),
       CASE WHEN f.r ->> 'code' > 1 THEN 127 WHEN f.型 = '記録' THEN 2 ELSE 1 END
     FROM 形結果 f JOIN 外れ字 s ON s.順 = f.順, 文 WHERE json_array_length(f.r, '$.lines') > 0 OR f.r ->> 'code' > 1
   UNION ALL SELECT 10 + k * 10 + n, f, f || iif(在るか(f), ' の中身が、この回に書いた中身と違う', ' がない'), 文.次, 1
@@ -222,7 +222,7 @@ CREATE VIEW 出す物(名前, 中身) AS
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/show-recheck.sql 記録=<一時フォルダ>/調べ直しの記録.json
 -- 終了: 0 は出した。2 は、引数がないか、記録か結果を読めない。127 は、形の確かめを動かせない
 CREATE TABLE 要る入力(名前 TEXT);
-CREATE TABLE 文(再 TEXT, 道具 TEXT, 一覧 TEXT);
+CREATE TABLE 文(再 TEXT, 直す TEXT, 一覧 TEXT);
 INSERT INTO 文 VALUES ('もう一度依頼する。一時フォルダのファイルは、スキルが作り直す', '理由の行が示す原因を除いてから、もう一度依頼する',
   'checking-ui-alignment が書いた、名前が .整列の指摘の一覧.json か 調べ直しの結果.json で終わる一覧のパスを渡して、もう一度依頼する');
 CREATE VIEW 記道(p) AS SELECT 値 FROM 値 WHERE 名前 = '記録のパス';
@@ -242,7 +242,7 @@ CREATE VIEW 外(順, 場所, 理由, 直し方, 終了) AS
   UNION ALL SELECT f.順, f.p,
       iif(f.r ->> 'code' > 1, f.p || ' の形を確かめられない(', f.p || iif(f.順 < 0, ' が、形のファイル 調べ直しの記録.schema.json に合わない(', ' が、整列の指摘の一覧の形に合わない('))
         || (SELECT group_concat(value, '、' ORDER BY CAST(key AS INTEGER)) FROM json_each(f.r, '$.lines') WHERE CAST(key AS INTEGER) < iif(f.r ->> 'code' > 1, 1000000, 3)) || ')',
-      iif(f.r ->> 'code' > 1, 文.道具, iif(f.順 < 0, 文.再, 文.一覧)), iif(f.r ->> 'code' > 1, 127, 2)
+      iif(f.r ->> 'code' > 1, 文.直す, iif(f.順 < 0, 文.再, 文.一覧)), iif(f.r ->> 'code' > 1, 127, 2)
     FROM 形結果 f, 文 WHERE json_array_length(f.r, '$.lines') > 0 OR f.r ->> 'code' > 1;
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT 場所, replace(replace(理由, char(13), ''), char(10), ' '), 直し方, 終了 FROM 外 ORDER BY 順;
@@ -336,7 +336,7 @@ CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES ('スキルのフォルダ'), ('件');
 CREATE TABLE 読 AS SELECT *, CASE WHEN j IS NOT NULL THEN 形の外れ((SELECT 値 FROM 値 WHERE 名前 = 'スキルのフォルダ') || '/references/' || 形 || '.schema.json', 道) END AS 外れ
   FROM (SELECT key AS i, value ->> '形' AS 形, value ->> '道' AS 道, ifnull(value ->> '次', 'もう一度依頼する。一時フォルダのファイルは、スキルが作り直す') AS 次, ifnull(value ->> '一覧', 0) AS 一覧, 読み解く(全文(value ->> '道')) AS j FROM json_each((SELECT 値 FROM 値 WHERE 名前 = '件')));
--- 原因ごとにユーザーがすることが違うので、読めない、形に合わない、確かめる道具がない、を分ける
+-- 原因ごとにユーザーがすることが違うので、読めない、形に合わない、確かめるパッケージがない、を分ける
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 道,
     CASE WHEN j IS NULL THEN iif(一覧, '一覧 ' || 道 || ' を読めない(', 道 || ' を JSON として読めない(') || ifnull(生の読めない文(道) ->> '$."文"', iif(在るか(道), 'JSON の書き方でないか、読む権限がない', 'ファイルがない')) || ')'
       WHEN 外れ ->> 'code' > 1 THEN 道 || ' の形を確かめられない(' || (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(外れ, '$.lines')) || ')'

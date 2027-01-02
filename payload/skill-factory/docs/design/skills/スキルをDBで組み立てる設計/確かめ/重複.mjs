@@ -39,14 +39,14 @@ export function scorer(db, extra = []) {
 // 処理の決まり。l は step の 1 つの文、cmd はその中のコマンド
 const TMP = /(一時|作業用)(的な)?(の)?(フォルダ|ディレクトリ)/;
 const ACTS = [
-  ['道具を入れる', (l, cmd) => /\b(npm (install|i|ci)|pnpm add|yarn add|pip3? install|apt(-get)? install|brew install|winget install)\b/.test(cmd)
+  ['ツールを入れる', (l, cmd) => /\b(npm (install|i|ci)|pnpm add|yarn add|pip3? install|apt(-get)? install|brew install|winget install)\b/.test(cmd)
     || /(導入|インストール|セットアップ)(し(ますか|てよい|ていい|てもよい)|するか)|入れますか|入れてよい/.test(l)
-    || /(道具|ツール|パッケージ|ライブラリ|依存|textlint)[^。]{0,30}(導入する|導入し|インストールする|インストールし|入れる|入れます|セットアップする)/.test(l)],
+    || /(ツール|パッケージ|ライブラリ|依存|textlint)[^。]{0,30}(導入する|導入し|インストールする|インストールし|入れる|入れます|セットアップする)/.test(l)],
   ['一時フォルダを作る', (l, cmd) => /mkdtemp|mktemp -d/.test(cmd) || new RegExp(`${TMP.source}[^。]{0,30}(作る|作り|作成する|作成し|用意する|用意し)`).test(l)],
   ['一時フォルダを消す', (l, cmd) => (TMP.test(l) || /中間成果物/.test(l)) && !/中止/.test(l) && (/rmSync|rm -rf?\b|Remove-Item/.test(cmd) || /(消す|消し|削除する|削除し|片付け|片づけ)/.test(l))],
   ['最終出力を確かめる', (l) => /最終出力の確認とユーザーへの完了の報告|(最終出力|最後の出力|完成した(成果物|ファイル))[^。]{0,30}(確かめ|確認する|確認し|検査|点検|見直)/.test(l)],
 ];
-// skip は、文を直すときと、作り直すとき。kuromojin がないときは、一覧に出すだけの表 dup_pair を空のままにして続ける(断る決まりは、この表を見ない)。道具のある所で次に登録したときに、全部を計算し直す
+// skip は、文を直すときと、作り直すとき。kuromojin がないときは、一覧に出すだけの表 dup_pair を空のままにして続ける(断る決まりは、この表を見ない)。ツールのある所で次に登録したときに、全部を計算し直す
 export function refreshDup(db, { skip = false } = {}) {
   refreshOps(db); // 操作の条件に当たる文の一覧も、同じときに作り直す
   if (!tokenizer && !skip) throw new MissingTool('kuromojin');

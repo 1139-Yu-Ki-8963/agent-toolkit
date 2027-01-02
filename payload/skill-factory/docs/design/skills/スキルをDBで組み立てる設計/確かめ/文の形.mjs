@@ -3,9 +3,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { defineFileBody } from './画面のファイル.mjs';
 // 値を外す形(材料/重複/直書きを数える.mjs と同じ決まり)
 export const FILE = /(?:(?<![\w\-./])(?<!まとめ)|(?<=[\uE100-\uF8FF]\/))(?:まとめ\.sql\/[\w\-]+|[\w\-.]+\/[^\s、。()()「」<>`⟦⟧\uE100-\uF8FF]*|[\w\-]+)\.(?:mjs|js|json|md|html|css|sql|tsv|yaml|yml)(?![\w])/g;
-// 地の文の道具の名前(表 tool)の正規表現。DB ごとに、型.mjs の useForms が入れ替える
+// 地の文のツールの名前(表 tool)の正規表現。DB ごとに、型.mjs の useForms が入れ替える
 export let toolRe = null; export const setTools = (re) => { toolRe = re; };
-export const SLOTS = [['コード内の値', /`[^`]+`/g], ['かぎ括弧の名前', /「[^」]+」/g], ['山括弧の値', /<[^>]+>/g], ['ファイルの名前', FILE], ['道具の名前', { [Symbol.replace]: (s, f) => (toolRe ? s.replace(toolRe, f) : s) }], ['step番号', /step\s*\d+-\d+(?:(?:、|から|〜)\s*\d+-\d+)*/g], ['番号', /(?<![\d-])\d+-\d+(?![\d-])/g], ['章・番号', /\d+\s*章/g], ['数字', /\d+(?:\.\d+)*/g]];
+export const SLOTS = [['コード内の値', /`[^`]+`/g], ['かぎ括弧の名前', /「[^」]+」/g], ['山括弧の値', /<[^>]+>/g], ['ファイルの名前', FILE], ['ツールの名前', { [Symbol.replace]: (s, f) => (toolRe ? s.replace(toolRe, f) : s) }], ['step番号', /step\s*\d+-\d+(?:(?:、|から|〜)\s*\d+-\d+)*/g], ['番号', /(?<![\d-])\d+-\d+(?![\d-])/g], ['章・番号', /\d+\s*章/g], ['数字', /\d+(?:\.\d+)*/g]];
 export const HOLES = /⟦([^⟧]+)⟧/g;
 // 文に分ける。「。」「｡」「？」「！」と改行を、文の終わりとする。` の中と「」の中では分けない。つなぐと元の行に戻る
 export const split = (t) => { const kept = []; return t.replace(/`[^`]*`|「[^」]*」/g, (m) => `\u0001${kept.push(m) - 1}\u0001`).split(/(?<=[。｡？！?!\n])(?![」』）)])/).map((x) => x.replace(/\u0001(\d+)\u0001/g, (_, i) => kept[i])).reduce((a, x) => { if (a.length && !/[^\s\-.]/.test(x)) a[a.length - 1] += x; else a.push(x); return a; }, []); };

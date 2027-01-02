@@ -9,10 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// e2e の道具(e2e と @e2e-dev/web と chromium)がそろうときは false、そろわないときは理由。node:test の { skip: E2E_SKIP } に渡せる。
+// e2e のパッケージ(e2e と @e2e-dev/web と chromium)がそろうときは false、そろわないときは理由。node:test の { skip: E2E_SKIP } に渡せる。
 export const E2E_SKIP = (() => {
   const nm = process.env.VRT_TEST_E2E_NODE_MODULES;
-  if (!nm) return '環境変数 VRT_TEST_E2E_NODE_MODULES がない(e2e の道具がない)';
+  if (!nm) return '環境変数 VRT_TEST_E2E_NODE_MODULES がない(e2e のパッケージがない)';
   return fs.existsSync(path.join(nm, 'e2e', 'package.json')) && fs.existsSync(path.join(nm, '@e2e-dev', 'web', 'package.json')) ? false : 'VRT_TEST_E2E_NODE_MODULES に e2e か @e2e-dev/web がない';
 })();
 

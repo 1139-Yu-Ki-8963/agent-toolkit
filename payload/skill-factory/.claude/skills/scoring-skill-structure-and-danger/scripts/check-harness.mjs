@@ -18,7 +18,7 @@ for (const { where, path } of folders) for (const d of existsSync(path) ? readdi
   const p = join(path, d), rp = real(p);
   if (!rp || seen.has(rp) || !existsSync(join(p, "SKILL.md")) || nameOf(p) !== name) continue;
   seen.add(rp);
-  F.push({ check: "check-harness", item: "同じ名前のスキル", kind: "助言", severity: "参考", source_severity: "INFO", dimension: null, deduction: 0, file: "SKILL.md", line: 0, message: `同じ name「${name}」のスキルが、${where}の ${d} にもある。AI の道具は、どちらか 1 つだけを読み込む。`, fix: "どちらかを消すか、name を変える。" });
+  F.push({ check: "check-harness", item: "同じ名前のスキル", kind: "助言", severity: "参考", source_severity: "INFO", dimension: null, deduction: 0, file: "SKILL.md", line: 0, message: `同じ name「${name}」のスキルが、${where}の ${d} にもある。AI エージェントは、どちらか 1 つだけを読み込む。`, fix: "どちらかを消すか、name を変える。" });
 }
 try { const R = JSON.stringify({ script: "check-harness", target: resolve(DIR), status: "済み", findings: F }, null, 2) + "\n"; if (OUT) { mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, R); } else process.stdout.write(R); } catch (e) { console.error(`理由: 指摘の JSON を書けない: ${e.message}。\nユーザーが次にすること: 一時ファイルを置くフォルダ(環境変数 TMPDIR のフォルダ)に書けるかを確かめてから、もう一度実行する。`); process.exit(2); }
 process.exitCode = F.length && !OUT ? 1 : 0;

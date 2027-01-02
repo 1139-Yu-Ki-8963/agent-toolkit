@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/まとめ.sql/check-design-md-draft.sql、決まり/まとめ.sql/check-token-merge.sql、決まり/まとめ.sql/check-design-md-spec.sql、決まり/まとめ.sql/check-written-files.sql、fix-draft.sql に渡す事実を読む。Google の検査の道具と textlint を動かし、決定の記録と画面の見た目の現状調査結果を形とつながりで確かめた外れを読むだけで、合否は決まりが決める
+// 目的: 決まり 決まり/まとめ.sql/check-design-md-draft.sql、決まり/まとめ.sql/check-token-merge.sql、決まり/まとめ.sql/check-design-md-spec.sql、決まり/まとめ.sql/check-written-files.sql、fix-draft.sql に渡す事実を読む。Google の検査のパッケージと textlint を動かし、決定の記録と画面の見た目の現状調査結果を形とつながりで確かめた外れを読むだけで、合否は決まりが決める
 // 引数: なし(書き出す.mjs の --事実 で渡す。値の入力の名前で、読む事実を選ぶ)
 // 読むもの: 値の入力の道のファイル、<tools>/node_modules の @google/design.md と yaml、環境変数 TEXTLINT_JS と TEXTLINT_DIR
 // 書くもの: なし
@@ -18,11 +18,11 @@ import { BUILD_NAME, DRAFT_NAME, RECORD_NAME, formOf, readTemplates, sha256, tem
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const attempt = (work) => { try { return { 値: work() }; } catch (e) { return { 誤り: String(e.message ?? e).split('\n')[0] }; } };
 const readOpt = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null);
-// 道具の本体を読めないとき。道具: true で、検査する文書の誤りと分ける
-const broken = (e) => () => ({ 誤り: String(e.message).split('\n')[0], 道具: true });
+// パッケージの本体を読めないとき。読めない: true で、検査する文書の誤りと分ける
+const broken = (e) => () => ({ 誤り: String(e.message).split('\n')[0], 読めない: true });
 const TYPO = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing'];
 
-// 道具の lint の指摘と、解決したトークン(組と部品の [名前, 値] の並び)。道具 0.4.0 は単位のない lineHeight を捨てるので、YAML の生の値で補う(部品の typography も同じ組を指すので、部品にも効く)。
+// パッケージの lint の指摘と、解決したトークン(組と部品の [名前, 値] の並び)。パッケージ 0.4.0 は単位のない lineHeight を捨てるので、YAML の生の値で補う(部品の typography も同じ組を指すので、部品にも効く)。
 async function linter(tools) {
   const file = path.join(path.resolve(tools), 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js');
   const { lint } = await import(pathToFileURL(file).href);
@@ -41,14 +41,14 @@ async function linter(tools) {
 }
 
 export default async function facts(v) {
-  // 書いたファイルの確かめ: 道具と辞書がそろっているときだけ、textlint を動かす
+  // 書いたファイルの確かめ: パッケージと辞書がそろっているときだけ、textlint を動かす
   if (v.書いた) {
     const [js, dir] = [process.env.TEXTLINT_JS ?? '', process.env.TEXTLINT_DIR ?? ''];
     const ready = js && dir && v.書いた.endsWith('.md') && [js, path.join(dir, '.textlintrc.json'), path.join(dir, 'ai-words-dict.json'), v.書いた].every((f) => fs.existsSync(f));
     const r = ready ? spawnSync(process.execPath, [js, '--config', path.join(dir, '.textlintrc.json'), path.resolve(v.書いた)], { encoding: 'utf8', cwd: dir }) : null;
-    return { 禁止語の道具: { js, dir }, 禁止語: r && { 終了: r.status, 出力: `${r.stdout}${r.stderr}`.trim() } };
+    return { textlintの場所: { js, dir }, 禁止語: r && { 終了: r.status, 出力: `${r.stdout}${r.stderr}`.trim() } };
   }
-  // 仕様の版の確かめ: 道具の版と、道具の spec の出力のバイトの sha256
+  // 仕様の版の確かめ: パッケージの版と、パッケージの spec の出力のバイトの sha256
   if (v.form && v.tools) {
     const pkg = path.join(v.tools, 'node_modules', '@google', 'design.md');
     const bin = path.join(pkg, 'dist', 'index.js');

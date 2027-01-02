@@ -29,7 +29,7 @@ CREATE TABLE sf_rule_row (
   CHECK (kind = '決まり' OR length(trim(body)) > 0)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX sf_rule_row_fk_rule ON sf_rule_row(doc, rule_no);
--- 配る規約に書けない、固有のスキルの名前の一覧。公開しているスキルの名前だけを持つ(非公開の名前は、公開の道具が別に確かめる)。
+-- 配る規約に書けない、固有のスキルの名前の一覧。公開しているスキルの名前だけを持つ(非公開の名前は、公開のコマンドが別に確かめる)。
 CREATE TABLE sf_rule_ban (name TEXT NOT NULL PRIMARY KEY CHECK (name GLOB '[a-z]*-*')) STRICT, WITHOUT ROWID;
 -- スキルの登録を止める条件の元になる規約の文(rule_text)が、どの規約のどの規則の文か。使われている規則は、消せない。
 CREATE TABLE sf_rule_text_at (

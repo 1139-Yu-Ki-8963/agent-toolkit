@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 配る skill-factory の中で、スキル管理 DB の道具が使う node と部品を入れる。場所の値は、form.mjs と register-db.mjs も読む。何度実行してもよい。
+// 目的: 配る skill-factory の中で、スキル管理 DB に登録するスクリプトが使う node と部品を入れる。場所の値は、form.mjs と register-db.mjs も読む。何度実行してもよい。
 // 使い方: node tools/cloud/setup.mjs(install-tools.mjs が呼ぶ)
 // 書くもの: ~/.cache/skill-factory-tools/(環境変数 SKILL_FACTORY_TOOLS で替えられる)。今ある node は変えない
 // 終了コード: 0 は成功、1 は準備できない(理由を出す)
@@ -66,6 +66,6 @@ function installParts() {
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { installNode(); installParts(); console.log(`スキル管理 DB の道具を準備できた: ${CACHE}`); }
+  try { installNode(); installParts(); console.log(`スキル管理 DB に登録するスクリプトを準備できた: ${CACHE}`); }
   catch (e) { console.error(`停止した: ${e.message}`); process.exitCode = 1; }
 }

@@ -536,10 +536,10 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 'kit-rows.json',
   UNION ALL SELECT 2 + 側, n, '一意の列 ' || 列 || ' の長さが ' || 長さ || ' 文字で、1,000 行の連番が入らない(連番の桁が ' || 桁 || ' になる)', '一意の列の長さを 12 文字以上にするか、別の画面を選んで、もう一度実行する', 2 FROM 一意 WHERE NOT 項目か AND 桁 < 3 ORDER BY 1, 2);
 CREATE VIEW 出す物(名前, 中身) AS SELECT '控えで見分ける', 1 FROM 目印がない;
 -- ■ check-measured-stops.sql
--- measure-breaks.js が、止まる条件と道具がそろっているかを決める決まり。問題は判定の順に並び、measure-breaks.js は先頭の 1 件の理由で止まる。
--- 崩れを決める前(--facts と測る道)の条件(順 1〜5)は runs を持つ事実だけに当て、ほかに、測り始めの見出しの比べ(順 6)と、--check の道具の版とファイル(出す物 道具)を決める
+-- measure-breaks.js が、止まる条件とパッケージがそろっているかを決める決まり。問題は判定の順に並び、measure-breaks.js は先頭の 1 件の理由で止まる。
+-- 崩れを決める前(--facts と測る道)の条件(順 1〜5)は runs を持つ事実だけに当て、ほかに、測り始めの見出しの比べ(順 6)と、--check のパッケージの版とファイル(出す物 パッケージ)を決める
 -- ほかに、項目の一覧 items.json と見出しを比べるかを決め、比べるときは比べる名前の並びを返す(出す物 項目)
--- 入力: 事実([{ 読めた(items.json があって読めたか), 配列(items が配列か), 名(items の label), 他(others の text) }]、[{ runs(測った結果の run。state、condition、noScope、texts、errors、rowsFound だけを使う), db(DB の道か), rejected(DB が受け付けなかった行), values(点検用の値の一覧の values), worst(点検用のデータの行の数), scope(点検する範囲) }])、[{ 見出し(画面の列の見出し), 項目(項目の画面に出す名前と、項目にしない見出し) }]、[{ 欲(tools.package.json の版), 版(入っている道具の版), 有(要るファイルがあるか) }]
+-- 入力: 事実([{ 読めた(items.json があって読めたか), 配列(items が配列か), 名(items の label), 他(others の text) }]、[{ runs(測った結果の run。state、condition、noScope、texts、errors、rowsFound だけを使う), db(DB の道か), rejected(DB が受け付けなかった行), values(点検用の値の一覧の values), worst(点検用のデータの行の数), scope(点検する範囲) }])、[{ 見出し(画面の列の見出し), 項目(項目の画面に出す名前と、項目にしない見出し) }]、[{ 欲(tools.package.json の版), 版(入っているパッケージの版), 有(要るファイルがあるか) }]
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE TABLE 材 AS SELECT 中身 -> '$[0]' AS F FROM ファイル WHERE 名前 = '事実';
 CREATE TABLE 走 AS SELECT r.key AS i, r.value ->> '$.state' AS 状, r.value ->> '$.condition' AS 条, json_type(r.value, '$.noScope') AS 外型, r.value ->> '$.noScope' AS 外, json_array_length(r.value, '$.texts') AS 字, json_array_length(r.value, '$.errors') AS 誤, r.value ->> '$.errors[0]' AS 誤1, r.value ->> '$.rowsFound' AS 出た FROM 材, json_each(F, '$.runs') r;
@@ -564,7 +564,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 'facts.json', �
 CREATE VIEW 出す物(名前, 中身) AS SELECT '項目', (SELECT iif(ifnull(F ->> '$."読めた"' AND F ->> '$."配列"', 0),
     (SELECT json_group_array(名 ORDER BY 組, k) FROM (SELECT 1 AS 組, key AS k, value AS 名 FROM json_each(F, '$."名"') UNION ALL SELECT 2, key, value FROM json_each(F, '$."他"'))), 'null') FROM 材)
   UNION ALL SELECT '見出し', (SELECT json_group_array(見出し ORDER BY 順) FROM 外れ)
-  UNION ALL SELECT '道具', (SELECT iif(ifnull(json_type(F, '$."欲"') = 'text' AND F -> '$."版"' = F -> '$."欲"' AND F ->> '$."有"', 0), 'true', 'false') FROM 材);
+  UNION ALL SELECT 'パッケージ', (SELECT iif(ifnull(json_type(F, '$."欲"') = 'text' AND F -> '$."版"' = F -> '$."欲"' AND F ->> '$."有"', 0), 'true', 'false') FROM 材);
 -- ■ check-normal-row.sql
 -- make-items.js が、ふだんの 1 行を取る途中で止まる条件と、入れ子の項目の名前を決める決まり。問題は判定の順に並び、make-items.js は先頭の 1 件の理由で止まる
 -- 入力: 値 段(次のどれか)と、段ごとの材料(値を 1 つ入れた配列)

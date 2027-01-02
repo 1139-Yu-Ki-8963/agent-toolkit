@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 架空の登録の道具で run-form.mjs を実行し、登録できたときと、直す空欄があるときの登録の結果を、見本として書く
+// 目的: 架空の登録のコマンドで run-form.mjs を実行し、登録できたときと、直す空欄があるときの登録の結果を、見本として書く
 // 引数: "<見本のフォルダ>"
 // 読むもの: なし
 // 書くもの: <見本のフォルダ>/登録できたとき.txt、<見本のフォルダ>/空欄を直すとき.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -15,10 +15,10 @@ if (!to || rest.length) { console.error('理由: 引数が、見本のフォル�
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'drafting-sample-'));
 process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
 const tool = path.join(temp, 'form.mjs');
-// 登録の道具の代わり。最初の呼び出しは断り、2 回目は登録できる
+// 登録のコマンドの代わり。最初の呼び出しは断り、2 回目は登録できる
 fs.writeFileSync(tool, `import fs from 'node:fs';
 const [forms, to] = process.argv.slice(2);
-if (!fs.existsSync(forms)) { fs.mkdirSync(forms); console.log('DB が止めた。次の空欄を直して、同じコマンドをもう一度実行する。\\n- 用紙-1.jsonc の「題」: 空になっている'); process.exitCode = 1; }
+if (!fs.existsSync(forms)) { fs.mkdirSync(forms); console.log('DB が止めた。次の空欄を直して、同じコマンドをもう一度実行する。\\n- 登録データ-1.jsonc の「題」: 空になっている'); process.exitCode = 1; }
 else { fs.mkdirSync(to + '/summarizing-logs', { recursive: true }); console.log('登録した。\\nスキルのフォルダ: ' + to + '/summarizing-logs'); }
 `);
 const out = path.join(temp, 'skills/summarizing-logs');

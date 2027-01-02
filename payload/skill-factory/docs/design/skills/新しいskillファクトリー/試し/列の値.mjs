@@ -1,7 +1,7 @@
-// 目的: 用紙の語を DB の値にして 1 行を入れ、SQLite が断った理由に、何がないか、どの値が合わないかを付ける
+// 目的: 登録データの語を DB の値にして 1 行を入れ、SQLite が断った理由に、何がないか、どの値が合わないかを付ける
 // 引数: なし(部品として読み込む)。 読むもの: DB の表の作り。 書くもの: 渡された DB。 終了コード: なし
 
-// 真偽の列と、用紙で使う語(先が 1、後が 0)。真偽の列の変換は、ここの 1 か所
+// 真偽の列と、登録データで使う語(先が 1、後が 0)。真偽の列の変換は、ここの 1 か所
 export const BOOL_COLUMNS = { 'skill_input.required': ['必須', '任意'], 'skill_output.zero_ok': ['はい', 'いいえ'], 'output_write.overwrite': ['聞く', '聞かない'], 'test_scenario.do_run': ['流す', '流さない'], 'goal.separate': ['はい', 'いいえ'], 'goal_step.prep': ['はい', 'いいえ'], 'goal_step.part': ['はい', 'いいえ'] };
 const all = (db, sql, ...p) => db.prepare(sql).all(...p);
 export function toColumns(db, table, obj) {

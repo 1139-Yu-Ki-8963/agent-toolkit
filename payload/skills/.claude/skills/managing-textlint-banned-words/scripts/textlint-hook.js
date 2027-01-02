@@ -50,7 +50,7 @@ const htmlText = (html) =>
 
 // 雛形の設定が使う規則のパッケージ
 const RULES = "textlint-rule-preset-ai-words-ja";
-// 道具がないときに、AI に伝える文
+// パッケージがないときに、AI に伝える文
 const ASK = "AI は、入れてよいかをユーザーに 1 回だけ聞く。入れるなら、AI が入れて(スキル managing-textlint-banned-words の step 1-4 のコマンド)、このファイルの検査をやり直してから続ける。やめるか、入れても動かないなら、この会話ではもう聞かずに、検査なしで続ける。";
 
 function run(raw, config, bin) {

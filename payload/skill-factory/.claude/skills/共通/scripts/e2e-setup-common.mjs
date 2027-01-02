@@ -279,7 +279,7 @@ export function findLegacyKit(argv, { skill: SKILL, infoName, 記録を移す = 
   const notDir = !!dir && fs.existsSync(dir) && !fs.statSync(dir).isDirectory();
   // 前の形の一式があるかも同じ決まりが決めるので、見分けに使うファイルの有無を渡す
   const has = (p) => fs.existsSync(path.join(dir, p));
-  const 有 = dir ? { 設定: has('e2e.config.ts'), 今の準備情報: has(`info/${infoName}`), 前の準備情報: has(infoName), 前の道具: has('tools/run-e2e.mjs') } : {};
+  const 有 = dir ? { 設定: has('e2e.config.ts'), 今の準備情報: has(`info/${infoName}`), 前の準備情報: has(infoName), 前の実行スクリプト: has('tools/run-e2e.mjs') } : {};
   const { 問題: [bad], 出す物 } = judgeSync({ rules: path.join(import.meta.dirname, '決まり/まとめ.sql/前の形の一式の呼び出し.sql'), base: import.meta.dirname, inputs: { 引数: { 中身: argv }, フォルダでない: { 値: notDir ? '1' : '0' }, 有: { 中身: 有 } } });
   if (bad) { console.error(`${bad.理由}${bad.直し方}`); process.exit(bad.終了); }
 

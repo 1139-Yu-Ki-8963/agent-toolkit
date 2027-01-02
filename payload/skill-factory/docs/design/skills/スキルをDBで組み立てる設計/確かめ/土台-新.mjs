@@ -23,7 +23,7 @@ export const base = (db) => {
   x(`INSERT INTO skill_input(skill,seq,name,kind,required,how,fallback) VALUES('$S',1,'画面のパス','ユーザーのチャット入力',1,'依頼の文','聞く')`);
   x(`INSERT INTO skill_output(skill,seq,name,kind,kind_detail,how,zero_ok) VALUES('$S',1,'完了の報告','チャットへの表示','ユーザーへの完了の報告','表示',0)`);
   for (const p of ['SKILL.md', 'assets/合格の条件.md', 'assets/guide/構成.md']) x(`INSERT INTO skill_file(skill,path,source) VALUES('$S','${p}','組み立て')`);
-  x(`INSERT INTO skill_file(skill,path,source) VALUES('$S','guide.html','ほかの道具が作る')`);
+  x(`INSERT INTO skill_file(skill,path,source) VALUES('$S','guide.html','ほかのスクリプトが作る')`);
   // 最終出力の確かめは、共有のプログラムと決まりの 2 つ(前の形の check-final-outputs.mjs は、旧から取り込んだスキルだけが数える)。見本は、見本の表に 1 行を持つ
   file(db, 'scripts/shared/確かめる.mjs'); file(db, 'scripts/shared/まとめ.sql/最終出力.sql'); file(db, 'scripts/tests/確かめる.test.mjs'); file(db, 'references/全スキル共通の決まり.md'); file(db, 'samples/report.html');
   x(`INSERT INTO skill_sample(skill,seq,path,point,look,shown,output_name) VALUES('$S',1,'samples/report.html','崩れの直しの結果が分かること','報告の 1 行目','直した件の数','完了の報告')`);

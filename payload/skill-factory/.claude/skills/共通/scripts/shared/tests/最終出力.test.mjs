@@ -40,11 +40,11 @@ test('まとめ.sql/最終出力.sql: 入れるツールがないスキルは、
   assert.match(some.stdout, /\.tools に当たるものがない/);
 });
 
-test('まとめ.sql/道具の版.sql: 前提のコマンドがない道具と、版が違う道具を「問題」にする', () => {
+test('まとめ.sql/前提ツールの版.sql: 前提のコマンドがない前提ツールと、版が違う前提ツールを「問題」にする', () => {
   const db = new DatabaseSync(':memory:');
-  db.exec('CREATE TABLE 道具(順, 名前, 区分, コマンド, 要る版, 見つかった版); CREATE TABLE 道具のファイル(順, 在る); CREATE TABLE ブラウザ(順, 本体, 画面なし)');
-  db.exec("INSERT INTO 道具 VALUES (1,'node','前提',1,NULL,NULL),(2,'git','前提',0,NULL,NULL),(3,'ajv','追加',NULL,'8','8'),(4,'eta','追加',NULL,'3','2'),(5,'playwright','追加',NULL,'1','1'); INSERT INTO 道具のファイル VALUES (3,1),(4,1),(5,1)");
-  db.exec(スキル.readSql(part('まとめ.sql/道具の版.sql')));
+  db.exec('CREATE TABLE ツール(順, 名前, 区分, コマンド, 要る版, 見つかった版); CREATE TABLE ツールのファイル(順, 在る); CREATE TABLE ブラウザ(順, 本体, 画面なし)');
+  db.exec("INSERT INTO ツール VALUES (1,'node','前提',1,NULL,NULL),(2,'git','前提',0,NULL,NULL),(3,'ajv','追加',NULL,'8','8'),(4,'eta','追加',NULL,'3','2'),(5,'playwright','追加',NULL,'1','1'); INSERT INTO ツールのファイル VALUES (3,1),(4,1),(5,1)");
+  db.exec(スキル.readSql(part('まとめ.sql/前提ツールの版.sql')));
   assert.deepEqual(db.prepare('SELECT 順 FROM 問題 ORDER BY 順').all().map((r) => r.順), [2, 4, 5]);
   db.close();
 });

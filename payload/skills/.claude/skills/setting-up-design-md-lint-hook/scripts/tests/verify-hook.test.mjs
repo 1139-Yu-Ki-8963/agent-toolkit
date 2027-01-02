@@ -85,14 +85,14 @@ test('runner.json がないときは 2、形に合わないときは 1 で、2 �
 });
 
 const REAL = process.env.DESIGN_MD_LINT_NODE_MODULES;
-test('実物の lint で、css と scss と html の違反を止める', { skip: REAL ? false : '道具(lint の node_modules)がない' }, (t) => {
+test('実物の lint で、css と scss と html の違反を止める', { skip: REAL ? false : 'パッケージ(lint の node_modules)がない' }, (t) => {
   const d = mkProject(t);
   fs.symlinkSync(REAL, path.join(d, 'node_modules'));
   const r = spawnSync(process.execPath, args(d, path.join(d, 't.json'), path.join(d, 'v.json')), { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('実物の htmlhint と eslint で、style 属性と Tailwind の任意値の違反を止める', { skip: REAL ? false : '道具(lint の node_modules)がない' }, (t) => {
+test('実物の htmlhint と eslint で、style 属性と Tailwind の任意値の違反を止める', { skip: REAL ? false : 'パッケージ(lint の node_modules)がない' }, (t) => {
   const d = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'vh-')));
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   fs.mkdirSync(path.join(d, '.design-md-lint'));

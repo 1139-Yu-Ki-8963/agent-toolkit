@@ -40,7 +40,7 @@ export function chapters(text) {
   for (const line of text.replace(/\n$/, '').split('\n')) { if (/^\s*(```|~~~)/.test(line)) fence = !fence; const m = !fence && /^(#{1,6}) (.+?)\s*$/.exec(line); if (m) out.push({ 見出し: m[2], 深さ: m[1].length, 行: [line] }); else out.at(-1).行.push(line); }
   return out.filter((c) => c.見出し || c.行.some((l) => l.trim()));
 }
-// 短い SKILL.md に、スクリプトが動くときに読む所を残す。確かめる.mjs の 道具 は、章「## 前提ツール」の表を読み、Windows の node を入れるコマンドの名前を本文の全体から探す。
+// 短い SKILL.md に、スクリプトが動くときに読む所を残す。確かめる.mjs の ツール は、章「## 前提ツール」の表を読み、Windows の node を入れるコマンドの名前を本文の全体から探す。
 // full は短くしない SKILL.md の文、short は短くした SKILL.md の文。最終出力の表と題名は、short に残っている
 export function keepReadParts(full, short) {
   const lines = full.split('\n'); const from = lines.indexOf('## 前提ツール'); if (from < 0) return short;
