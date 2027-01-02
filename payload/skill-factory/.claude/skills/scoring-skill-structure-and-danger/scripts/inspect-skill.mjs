@@ -1,41 +1,28 @@
 #!/usr/bin/env node
-// 目的: スキル 1 本に安全性と品質の検査を全部流し、日時、中身のハッシュ値、安全性と品質の合否と指摘を JSON で出す。合否はスクリプトの終了コードと指摘の行だけで決める。
-// 安全性のうち、秘密の値、危ないコード、確認のない削除、ライセンス、部品の脆弱性は、ここでは調べない。スキルを DB に登録するときに、DB の側で調べる
+// 目的: スキル 1 本に、安全性と品質の検査と、スキル管理 DB への登録を流し、日時、中身のハッシュ値、安全性と品質の合否と指摘を JSON で出す。合否はスクリプトの終了コードと指摘の行だけで決める。
 // 引数: <調べるスキルのフォルダ>
-// 読むもの: そのフォルダ、このスキルと checking-skill-with-template の検査のスクリプト、雛形 skill-template.md
+// 読むもの: そのフォルダ、このスキルのスクリプトと、checking-skill-with-template の check-in-db.mjs
 // 書くもの: 標準出力。テストと見本を作るコマンドが書くものは、それぞれが決める
 // 終了コード: 0 は安全性と品質がともに合格。1 はどちらかが不合格。2 は引数の誤り
+// 安全性のうち、秘密の値、危ないコード、確認のない削除、ライセンス、部品の脆弱性は、ここでは調べない。スキルを DB に登録するときに、DB の側で調べる
 import { existsSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-if (process.argv.length !== 3 || !existsSync(join(process.argv[2], "SKILL.md"))) { console.error("使い方: node inspect-skill.mjs <調べるスキルのフォルダ>"); process.exit(2); }
+if (process.argv.length !== 3 || !existsSync(join(process.argv[2], "SKILL.md"))) { console.error("理由: 引数の数が違うか、渡したパスにファイルがない。渡し方: node scripts/inspect-skill.mjs <調べるスキルのフォルダ>\nユーザーが次にすること: 依頼のパスを確かめてから、もう一度実行する。"); process.exit(2); }
 const DIR = realpathSync(process.argv[2]), MD = join(DIR, "SKILL.md");
 const HERE = dirname(fileURLToPath(import.meta.url)), CHECK = join(HERE, "..", "..", "checking-skill-with-template", "scripts");
-const TEMPLATE = join(HERE, "..", "..", "..", "rules", "skill-writing", "skill-template", "skill-template.md");
 const run = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", timeout: 1000000, maxBuffer: 1e8 });
 const lines = (s) => (s || "").split("\n").filter((l) => l.trim());
 // 指摘の JSON を出すスクリプト
 const fromJson = (r) => { try { const j = JSON.parse(r.stdout); return j.findings ? j.findings.map((f) => `${f.file}:${f.line} ${f.message}`) : [j.why, ...j.failed].filter(Boolean); } catch { return lines(r.stderr).slice(0, 3); } };
-// 指摘を 1 件 1 行で出すスクリプト
-const fromRows = (r) => r.status === 2 || r.status === null ? lines(r.stderr).slice(0, 3) : lines(r.stdout);
 const entry = (name, r, messages) => ({ script: name, exit: r.status, pass: r.status === 0, messages });
-const json = (dir, name, args = [DIR]) => { const r = run(join(dir, `${name}.mjs`), args); return entry(name, r, r.status === 0 ? [] : fromJson(r)); };
-const rows = (name, args) => { const r = run(join(CHECK, `${name}.mjs`), args); return entry(name, r, r.status === 0 ? [] : fromRows(r)); };
-// 安全性と品質の行が混ざるスクリプトは、行で分ける。実行できなかったときは、両方を不合格にする。
-const split = (name, args, isSafety) => {
-  const e = rows(name, args), broken = e.exit !== 0 && e.exit !== 1;
-  const part = (messages) => ({ ...e, pass: !broken && !messages.length, messages: broken ? e.messages : messages });
-  return [part(e.messages.filter(isSafety)), part(e.messages.filter((m) => !isSafety(m)))];
-};
-const [dangerSafe, dangerQuality] = split("check-danger-patterns", [MD], (m) => /秘密の値と例の値|個人の情報と行末の CR|見えない文字|コマンドを実行する形/.test(m));
-const [commonSafe, commonQuality] = split("compare-common-rules", [TEMPLATE, DIR], (m) => m.startsWith("| 安全性"));
-const safety = [json(HERE, "check-unicode"), dangerSafe, commonSafe];
-const quality = [
-  json(HERE, "check-schema"), json(HERE, "check-structure"),
-  ...["check-frontmatter", "check-folder-and-references", "check-required-lines", "check-heading-order", "check-script-headers", "check-guide", "check-intermediate-names", "check-fixed-phases", "check-flow-step-numbers", "check-sample-states"].map((n) => rows(n, [MD])),
-  dangerQuality, commonQuality, json(HERE, "run-skill-tests"),
-];
+const json = (dir, name, args = [DIR]) => { const r = run(join(dir, name), args); return entry(name.replace(".mjs", ""), r, r.status === 0 ? [] : fromJson(r)); };
+// スキル管理 DB に登録できるか。見出し、表、step の文、スクリプトの頭、案内の形は、DB の制約が決めるので、断られた理由をそのまま指摘にする
+// リンクの先へたどると、隣の 共通 のフォルダが見えなくなるので、渡されたパスのまま渡す
+const db = () => { const r = run(join(CHECK, "check-in-db.mjs"), [resolve(process.argv[2])]); return entry("check-in-db", r, r.status === 0 ? [] : r.status === 1 ? lines(r.stdout).filter((l) => l.startsWith("  ")).map((l) => l.trim()) : lines(r.stderr).slice(0, 3)); };
+const safety = [json(HERE, "check-unicode.mjs")];
+const quality = [json(HERE, "check-schema.mjs"), json(HERE, "check-structure.mjs"), db(), json(HERE, "run-skill-tests.mjs")];
 const hash = run(join(HERE, "content-hash.mjs"), [DIR]);
 const d = new Date(), two = (n) => String(n).padStart(2, "0");
 const part = (checks) => ({ pass: checks.every((c) => c.pass), checks });

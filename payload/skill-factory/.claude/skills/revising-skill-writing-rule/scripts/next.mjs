@@ -79,8 +79,8 @@ export const STEPS = {
   },
   '4-1': {
     script: 'apply-change.mjs',
-    // 承認は、step 3-8 で「この案で反映する」を選んだときに、実行者が --set で渡す。ないときは、apply-change.mjs が書く中身を作らずに終了コード 4 で止まり、step 3-8 へ戻る
-    args: (c) => { needSetValues(c); return [c.tmp, c.need('設計書のパス'), ...(c.values['承認'] === 'この案で反映する' ? ['--承認'] : [])]; },
+    // 承認は、step 3-8 で「上書きする」を選んだときに、実行者が --set で渡す。ないときは、apply-change.mjs が書く中身を作らずに終了コード 4 で止まり、step 3-8 へ戻る
+    args: (c) => { needSetValues(c); return [c.tmp, c.need('設計書のパス'), ...(c.values['承認'] === '上書きする' ? ['--承認'] : [])]; },
     read: (c, r) => {
       if (r.status !== 0) return;
       const res = readJson(c.file('書き換えの結果.json'));

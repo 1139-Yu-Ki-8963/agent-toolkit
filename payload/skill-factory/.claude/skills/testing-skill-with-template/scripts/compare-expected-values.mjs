@@ -9,7 +9,7 @@ import path from 'node:path';
 
 const [planPath, runDir] = process.argv.slice(2);
 if (!planPath || !runDir) {
-  console.error('引数が足りない。node scripts/compare-expected-values.mjs "<テスト計画書のパス>" "<実行日時のフォルダ>" の形で実行してください。');
+  console.error('引数の数が違う。node scripts/compare-expected-values.mjs "<テスト計画書のパス>" "<実行日時のフォルダ>" の形で実行してください。');
   process.exit(2);
 }
 if (!fs.existsSync(planPath) || !fs.existsSync(runDir)) {

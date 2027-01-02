@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "書く一覧",
+    "変更なし"
+  ],
+  "properties": {
+    "書く一覧": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "書く先",
+          "中身のパス",
+          "既にある"
+        ],
+        "properties": {
+          "書く先": {
+            "type": "string",
+            "minLength": 1
+          },
+          "中身のパス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "既にある": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "変更なし": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

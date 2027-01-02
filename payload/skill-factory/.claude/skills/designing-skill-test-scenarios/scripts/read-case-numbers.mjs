@@ -7,7 +7,7 @@
 import { FILES, stop, usage, readJson, writeJson, joinList, byNumber } from './lib-scenarios.mjs';
 
 const [tmp, value] = process.argv.slice(2);
-if (!tmp || value === undefined) usage('引数が足りない。node scripts/read-case-numbers.mjs "<一時フォルダのパス>" "<実施するケースの番号>" の形で実行してください。');
+if (!tmp || value === undefined) usage('引数の数が違う。node scripts/read-case-numbers.mjs "<一時フォルダのパス>" "<実施するケースの番号>" の形で実行してください。');
 const plan = readJson(tmp, FILES.plan);
 
 let selected = 'すべて';

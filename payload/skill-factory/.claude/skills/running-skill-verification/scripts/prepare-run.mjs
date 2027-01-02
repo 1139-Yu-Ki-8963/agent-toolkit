@@ -33,7 +33,7 @@ if (stage.流す前のコマンド) execute(stage.流す前のコマンド, '流
 writeJson(file('回の開始の一覧.json'), snapshot(plan.題材));
 writeJson(file('回の状況.json'), { 往復: 0, 見分けの試行: 0, 判定の試行: 0, 直しの確かめの試行: 0, 直しの試行: 0, 止まりの外れ: [], 会話の記録のハッシュ: null });
 writeText(file('最初のメッセージ.md'), firstMessage(stage));
-writeJson(file('回答の一覧.json'), stage.回答.map((r, i) => ({ 番号: i + 1, ...r })));
+writeJson(file('回答の一覧.json'), { 回答の一覧: stage.回答.map((r, i) => ({ 番号: i + 1, ...r })) });
 const state = loadState(plan);
 state.回.push({ ...runId(run), 有効: true, 結果: null, 外れ: [] });
 saveState(plan, state);

@@ -1,0 +1,44 @@
+{
+  "title": "種別の表.json の形",
+  "description": "実行者が step 2-8 で書く、規約集 skill-template-rule の規則「テストケースは種別を 1 つ持つ」の表の写し",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "種別の表の有無",
+    "種別の表"
+  ],
+  "properties": {
+    "種別の表の有無": {
+      "enum": [
+        "はい",
+        "いいえ",
+        "決まらない"
+      ],
+      "description": "問いの答え"
+    },
+    "種別の表": {
+      "type": "array",
+      "description": "表の行ごとの 1 件。「種別の表の有無」が「はい」でないときは 0 件",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "性質",
+          "スキルでの期待"
+        ],
+        "properties": {
+          "性質": {
+            "type": "string",
+            "minLength": 1,
+            "description": "表のセルの文字"
+          },
+          "スキルでの期待": {
+            "type": "string",
+            "minLength": 1,
+            "description": "表のセルの文字"
+          }
+        }
+      }
+    }
+  }
+}

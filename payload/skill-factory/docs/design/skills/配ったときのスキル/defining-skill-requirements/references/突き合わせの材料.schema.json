@@ -1,0 +1,52 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "突き合わせる観点",
+    "下書き",
+    "答えの一覧",
+    "語の定義の表"
+  ],
+  "properties": {
+    "突き合わせる観点": {
+      "enum": [
+        "観点 1 と観点 2",
+        "観点 1 だけ"
+      ]
+    },
+    "下書き": {
+      "type": "string",
+      "minLength": 1
+    },
+    "答えの一覧": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "質問の文",
+          "答え"
+        ],
+        "properties": {
+          "番号": {
+            "type": "string",
+            "minLength": 1
+          },
+          "質問の文": {
+            "type": "string",
+            "minLength": 1
+          },
+          "答え": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "語の定義の表": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

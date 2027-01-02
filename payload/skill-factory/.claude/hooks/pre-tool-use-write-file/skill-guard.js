@@ -91,6 +91,16 @@ function readOrEmpty(file) {
   }
 }
 
+// hook の入力ごとに、読んだ会話の記録と判定の結果を使い回す。変わったファイルの数だけ記録を読み直すと、
+// 記録が大きいときに hook が終わらずに溜まる(推測: 2026-12-26 の PC の強制的な再起動の原因)
+const caches = new WeakMap();
+function once(input, key, make) {
+  if (!caches.has(input)) caches.set(input, new Map());
+  const cache = caches.get(input);
+  if (!cache.has(key)) cache.set(key, make());
+  return cache.get(key);
+}
+
 function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -100,19 +110,19 @@ function escapeRe(s) {
 // サブエージェント: その子自身の会話の記録で、そのスキルの SKILL.md を読んだ跡
 function usedSkill(input, skillName) {
   const s = escapeRe(skillName);
-  const main = readOrEmpty(input.transcript_path || "");
+  const main = once(input, "main", () => readOrEmpty(input.transcript_path || ""));
   if (new RegExp('"name":"Skill","input":\\{"skill":"(?:[\\w-]+:)?' + s + '"').test(main)) return true;
   if (new RegExp("<command-name>/?" + s + "</command-name>").test(main)) return true;
   if (input.agent_id && input.transcript_path) {
     const dir = path.join(path.dirname(input.transcript_path), path.basename(input.transcript_path, ".jsonl"), "subagents");
-    const sub = readOrEmpty(path.join(dir, "agent-" + input.agent_id + ".jsonl"));
+    const sub = once(input, "sub", () => readOrEmpty(path.join(dir, "agent-" + input.agent_id + ".jsonl")));
     if (new RegExp('"name":"Read","input":\\{"file_path":"[^"]*/skills/' + s + '/SKILL\\.md"').test(sub)) return true;
   }
   return false;
 }
 
 function allowed(input, kind) {
-  return WRITERS[kind].some((name) => usedSkill(input, name));
+  return once(input, "allowed:" + kind, () => WRITERS[kind].some((name) => usedSkill(input, name)));
 }
 
 function hashOf(file) {

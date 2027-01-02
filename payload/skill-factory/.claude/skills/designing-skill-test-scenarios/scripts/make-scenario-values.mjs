@@ -7,7 +7,7 @@
 import { FILES, RANGES, stop, usage, readJson, writeJson, byNumber, kindOf, rangeOf, decide } from './lib-scenarios.mjs';
 
 const [tmp] = process.argv.slice(2);
-if (!tmp) usage('引数が足りない。node scripts/make-scenario-values.mjs "<一時フォルダのパス>" の形で実行してください。');
+if (!tmp) usage('引数の数が違う。node scripts/make-scenario-values.mjs "<一時フォルダのパス>" の形で実行してください。');
 const plan = readJson(tmp, FILES.plan);
 const selected = readJson(tmp, FILES.selected)['実施するスキルを流して確かめるケースの番号'];
 const { シナリオの一覧: scenarios } = readJson(tmp, FILES.scenarios);

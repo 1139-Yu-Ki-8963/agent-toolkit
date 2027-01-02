@@ -41,7 +41,10 @@ test('分割設計書の見本が、designing-skill-phases の step 2-3 と step
     assert.equal(spawnSync(process.execPath, [script, tmp]).status, 0);
     const lines = fs.readFileSync(path.join(tmp, '分割設計書.md'), 'utf8').split('\n');
     const skill = fs.readFileSync(next, 'utf8');
-    const step = skill.slice(skill.indexOf('### step 2-3 '), skill.indexOf('### step 2-4 '));
+    const main = skill.slice(skill.indexOf('### step 2-3 '), skill.indexOf('### step 2-4 '));
+    // 見出しの名指しは、step 2-3 が読むリファレンスの章にある
+    const title = '分割設計書と要件定義書と聞き取りの記録を読む'; assert.ok(main.includes(`references/判断の基準.md\` の章「${title}」`), 'step 2-3 が読む章の名前が変わった');
+    const step = main + fs.readFileSync(path.join(path.dirname(next), 'references', '判断の基準.md'), 'utf8').split(/^(?=## )/m).find((c) => c.startsWith(`## ${title}\n`));
     // 読む側の step が名指しする見出しを使い、読む側の見出しが変わったときに、このテストが不合格になるようにする
     const heads = [...step.matchAll(/見出し「(## \d+\. [^」]+)」/g)].map((m) => m[1]);
     assert.deepEqual(heads.map((h) => h.slice(3, 5)).sort(), ['2.', '3.', '4.']);

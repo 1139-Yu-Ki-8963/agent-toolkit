@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "落ちた試しの点検の決定",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ID",
+    "環境の不足"
+  ],
+  "properties": {
+    "ID": {},
+    "環境の不足": {},
+    "理由": {},
+    "点検": {},
+    "種類": {},
+    "アプリの実際": {},
+    "直しの種類": {},
+    "試しの直し": {},
+    "準備のファイルの直し": {},
+    "提案": {},
+    "根拠": {}
+  }
+}

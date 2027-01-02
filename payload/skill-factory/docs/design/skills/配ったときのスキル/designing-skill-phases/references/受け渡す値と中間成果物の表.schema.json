@@ -1,0 +1,72 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "受け渡す値の表",
+    "中間成果物の表"
+  ],
+  "properties": {
+    "受け渡す値の表": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "出す step",
+          "使う step",
+          "中身"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "出す step": {
+            "type": "string",
+            "minLength": 1
+          },
+          "使う step": {
+            "type": "string",
+            "minLength": 1
+          },
+          "中身": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "中間成果物の表": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "置き場",
+          "作る step",
+          "消す step"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "置き場": {
+            "type": "string",
+            "minLength": 1
+          },
+          "作る step": {
+            "type": "string",
+            "minLength": 1
+          },
+          "消す step": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -11,9 +11,8 @@ import { setup } from './fixture.mjs';
 import { addRecord, addRow } from '../edit-plan.mjs';
 import { stageKey } from '../plan.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
 
-test('edit-plan.mjs の終了コードと書く中身', { skip: AJV_SKIP }, () => {
+test('edit-plan.mjs の終了コードと書く中身', () => {
   const p = setup('edit-plan');
   try {
     const text = fs.readFileSync(p.plan, 'utf8');

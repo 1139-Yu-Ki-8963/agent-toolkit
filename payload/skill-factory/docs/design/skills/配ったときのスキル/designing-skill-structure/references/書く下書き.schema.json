@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "書く下書き"
+  ],
+  "properties": {
+    "書く下書き": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -53,6 +53,6 @@ assert.equal(done[0].見た目.背景の色.css.種類, '外の css');
 assert.equal(done[0].見た目.文字の色.css, null);
 
 // ブラウザに渡す式
-assert.ok(pageScript({ limit: 10 }).includes('specificity') && pageScript({ limit: 10 }).includes('collectInPage'.slice(0, 0)));
+assert.ok(pageScript({ limit: 10 }).includes('specificity') && pageScript({ limit: 10 }).includes('collectInPage'), 'ページの中で動かす 2 つの関数が、渡す文字列に入る');
 assert.ok(stateScript().includes('responseStatus'));
 console.log('screen-collect.test.mjs: すべて合格');

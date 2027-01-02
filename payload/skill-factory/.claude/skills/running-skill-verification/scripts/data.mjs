@@ -8,8 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkLinks } from './check-links.mjs';
-import { run as checkShape } from './check-shape.mjs';
+import { checkLinks, runShape as checkShape } from '../../共通/scripts/shared/確かめる.mjs';
 
 const references = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references');
 const text = (value) => `${JSON.stringify(value, null, 2)}\n`;
@@ -24,7 +23,7 @@ export function formName(file) {
   return base;
 }
 
-// 形の外れを 1 件 1 行で返す。JSON として読めないファイルも外れとし、形のファイルと Ajv を読めないときは例外にする
+// 形の外れを 1 件 1 行で返す。JSON として読めないファイルも外れとし、形のファイルを読めないときは例外にする
 export function shapeProblems(file) {
   const r = checkShape(path.join(references, `${formName(file)}.schema.json`), file);
   if (r.code !== 2) return r.lines;
@@ -36,7 +35,7 @@ export function shapeProblems(file) {
   throw new Error(r.lines.join(' '));
 }
 
-// つながりの一覧の 1 行を、check-links.mjs が読める行に開く。配列の「/*/」は、親の項目ごとに 1 行にし、先のファイルの「<欄>」は、親の項目の欄の値に置き換える。項目のない配列と、値が null の欄の下の配列は、確かめる番号がないので除く
+// つながりの一覧の 1 行を、共通の 確かめる.mjs が読める行に開く。配列の「/*/」は、親の項目ごとに 1 行にし、先のファイルの「<欄>」は、親の項目の欄の値に置き換える。項目のない配列と、値が null の欄の下の配列は、確かめる番号がないので除く
 export function expandLinks(list, data) {
   return list.flatMap((link) => {
     const [parent, child] = link.配列.split('/*/');

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: write-outputs.mjs が、書く先に書かずに、ないファイルと中身が違うファイルだけの中身を一時フォルダの書く中身の下に作って書く一覧を出し、中身が同じファイルを一覧に入れず、この実行で書いていない既にあるファイルがあるときは書く一覧を作って終了コード 4 とパスを出すかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の write-outputs.mjs と references/ の形のファイルと、ajv-skip.mjs が読む Ajv 一式
+// 読むもの: このテストの 1 つ上の write-outputs.mjs と references/ の形のファイルと、共通の 確かめる.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
@@ -11,7 +11,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-outputs.mjs');
 const setup = (fn) => {
@@ -42,7 +41,7 @@ const setup = (fn) => {
   }
 };
 
-test('書く先に書かずに、書く中身を一時フォルダに作り、書く一覧を出す', { skip: AJV_SKIP }, () => setup(({ out, plan, sample, run, tmp, inTmp }) => {
+test('書く先に書かずに、書く中身を一時フォルダに作り、書く一覧を出す', () => setup(({ out, plan, sample, run, tmp, inTmp }) => {
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   const result = JSON.parse(r.stdout);
@@ -58,14 +57,14 @@ test('書く先に書かずに、書く中身を一時フォルダに作り、�
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp, '書く一覧.json'), 'utf8')), result);
 }));
 
-test('書いたあとに中身が同じなら、書く一覧に入れない', { skip: AJV_SKIP }, () => setup(({ plan, sample, run, writeAll }) => {
+test('書いたあとに中身が同じなら、書く一覧に入れない', () => setup(({ plan, sample, run, writeAll }) => {
   writeAll(run().stdout);
   const r = run();
   assert.equal(r.status, 0);
   assert.deepEqual(JSON.parse(r.stdout), { 書く一覧: [], 変更なし: [plan, sample] });
 }));
 
-test('この実行で書いていない既にあるファイルがあるときは、書く一覧を作って終了コード 4 とパスを出す', { skip: AJV_SKIP }, () => setup(({ plan, run, tmp, inTmp }) => {
+test('この実行で書いていない既にあるファイルがあるときは、書く一覧を作って終了コード 4 とパスを出す', () => setup(({ plan, run, tmp, inTmp }) => {
   fs.mkdirSync(path.dirname(plan), { recursive: true });
   fs.writeFileSync(plan, '前の分割設計書\n');
   const r = run();
@@ -76,7 +75,7 @@ test('この実行で書いていない既にあるファイルがあるとき�
   assert.equal(fs.readFileSync(inTmp('分割設計書.md'), 'utf8'), '# 分割設計書\n');
 }));
 
-test('この実行で書いたファイルの中身が変わったときは、聞かずに書く一覧に入れ、前の書く中身を残さない', { skip: AJV_SKIP }, () => setup(({ plan, run, tmp, inTmp, writeAll }) => {
+test('この実行で書いたファイルの中身が変わったときは、聞かずに書く一覧に入れ、前の書く中身を残さない', () => setup(({ plan, run, tmp, inTmp, writeAll }) => {
   writeAll(run().stdout);
   fs.writeFileSync(path.join(tmp, '書く下書き.json'), JSON.stringify({ 書く下書き: '# 直した分割設計書\n' }));
   const r = run();
@@ -85,7 +84,7 @@ test('この実行で書いたファイルの中身が変わったときは、�
   assert.equal(fs.existsSync(inTmp(path.join('テストの見本', '議事録.md'))), false);
 }));
 
-test('分割設計書のパスのフォルダの外の見本のパスは止める', { skip: AJV_SKIP }, () => setup(({ out, run, tmp }) => {
+test('分割設計書のパスのフォルダの外の見本のパスは止める', () => setup(({ out, run, tmp }) => {
   fs.writeFileSync(path.join(tmp, '受け渡しの見本の一覧.json'), JSON.stringify({ 受け渡しの見本の一覧: [{ パス: path.join(out, '..', '外.md'), 中身: 'x\n' }] }));
   const r = run();
   assert.equal(r.status, 1);
@@ -93,7 +92,7 @@ test('分割設計書のパスのフォルダの外の見本のパスは止め�
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
 }));
 
-test('結果の JSON を読めないときは止め、引数の誤りは終了コード 2', { skip: AJV_SKIP }, () => setup(({ run, tmp }) => {
+test('結果の JSON を読めないときは止め、引数の誤りは終了コード 2', () => setup(({ run, tmp }) => {
   fs.rmSync(path.join(tmp, '書く下書き.json'));
   const r = run();
   assert.equal(r.status, 1);

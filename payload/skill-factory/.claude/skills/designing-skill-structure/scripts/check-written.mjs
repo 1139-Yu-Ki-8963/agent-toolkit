@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // 目的: ファイルを書くツールで書いた書く一覧の 1 件ごとに、書く先の中身が一時フォルダの中の中身と 1 字も違わないかを確かめ、確かめた書く先を、この実行で書いたファイルの一覧に追加する
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/書く一覧.json、書く一覧の書く先のファイルと、一時フォルダの中のパスのファイル、<一時フォルダのパス>/書いたファイルの一覧.json(あるときだけ)、このスクリプトの 1 つ上の references/ の、書く一覧と書いたファイルの一覧の .schema.json、load-ajv.mjs が読む Ajv 一式
+// 読むもの: <一時フォルダのパス>/書く一覧.json、書く一覧の書く先のファイルと、一時フォルダの中のパスのファイル、<一時フォルダのパス>/書いたファイルの一覧.json(あるときだけ)、このスクリプトの 1 つ上の references/ の、書く一覧と書いたファイルの一覧の .schema.jsonと、共通の 確かめる.mjs
 // 書くもの: <一時フォルダのパス>/書いたファイルの一覧.json(すべて一致したときだけ)
 // 終了コード: 0 はすべての書く先が一時フォルダの中の中身と一致した(書く一覧が 0 件のときを含む)。1 は読めないか、一致しない書く先がある。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run as checkShape } from './check-shape.mjs';
+import { runShape as checkShape } from '../../共通/scripts/shared/確かめる.mjs';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);

@@ -18,10 +18,16 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [path.join(here, '..', 'list-check-scripts.mjs'), ...a], { encoding: 'utf8' });
 test('列「パス」の値を、逆引用符を外して上から順に出す', () => {
   const f = path.join(tmp, 'SKILL.md');
-  fs.writeFileSync(f, ['# x', '', '## 使用するスクリプト', '', '| パス | 役割 | 使う step |', '|---|---|---|', '| `scripts/a.mjs` | A | 3-5 |', '| `scripts/b.mjs` | B \\| C | 3-5 |', '', '## phase 1', '| パス | x |', ''].join('\n'));
+  fs.writeFileSync(f, ['# x', '', '## 使用するスクリプト', '', '| パス | 役割 | 使う step |', '|---|---|---|', '| `scripts/check-a.mjs` | A | 3-5 |', '| `scripts/check-b.mjs` | B \\| C | 3-5 |', '', '## phase 1', '| パス | x |', ''].join('\n'));
   const r = run(f);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout), ['scripts/a.mjs', 'scripts/b.mjs']);
+  assert.deepEqual(JSON.parse(r.stdout), ['scripts/check-a.mjs', 'scripts/check-b.mjs']);
+});
+
+test('SKILL.md に章がないときは、構成.md の表を読み、check- で始まらない物を除く', () => {
+  const d = path.join(tmp, 's'); fs.mkdirSync(path.join(d, 'assets/guide'), { recursive: true }); fs.writeFileSync(path.join(d, 'SKILL.md'), '# x\n');
+  fs.writeFileSync(path.join(d, 'assets/guide/構成.md'), '## 使用するスクリプト\n\n| パス | 役割 |\n|---|---|\n| `scripts/check-in-db.mjs` | A |\n| `scripts/make-x.mjs` | B |\n');
+  assert.deepEqual(JSON.parse(run(path.join(d, 'SKILL.md')).stdout), ['scripts/check-in-db.mjs']);
 });
 
 test('表の行がないときと、読めないときは、終了コード 1 と中止の 2 行', () => {

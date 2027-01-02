@@ -1,0 +1,23 @@
+{
+  "filters": {
+    "comments": true,
+    "allowlist": {
+      "allow": [
+        "/^(参考|題名|出典|引用|例|図[0-9]*|表[0-9]*|キャプション|注|注釈|備考|補足)[:：].*$/m",
+        "/「[^」\\n]*」/",
+        "/か所/",
+        "/指紋認証/",
+        "/枝番/",
+        "/木の枝/",
+        "/\\| 見る所 \\|/",
+        "/資料どうしが食い違う所/"
+      ]
+    }
+  },
+  "rules": {
+    "preset-ai-words-ja": {
+      "no-ai-words": { "dictionaryPath": "./ai-words-dict.json", "dictionaryMode": "override" },
+      "no-short-topic-comma": false
+    }
+  }
+}

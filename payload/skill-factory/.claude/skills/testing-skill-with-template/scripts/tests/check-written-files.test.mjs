@@ -25,17 +25,17 @@ fs.writeFileSync(staged, '## 通った step\n1-1\n');
 fs.writeFileSync(listFile, JSON.stringify({ 書く一覧: [{ 書くパス: target, 一時フォルダの中のパス: staged }], 中断の基準に当たった: false }));
 
 test('書くパスがないときは 1、末尾の改行が違うときは 1、同じときは 0', () => {
-  const r1 = run(listFile);
+  const r1 = run(listFile, '5-6');
   assert.equal(r1.status, 1);
-  assert.match(r1.stderr, /^理由: .*S1-1-実行の記録\.md\(ない\)/);
+  assert.match(r1.stderr, /^理由: step 5-6 .*S1-1-実行の記録\.md\(ない\)/);
   assert.match(r1.stderr, /\nユーザーが次にすること: /);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, '## 通った step\n1-1');
-  const r2 = run(listFile);
+  const r2 = run(listFile, '5-6');
   assert.equal(r2.status, 1);
   assert.match(r2.stderr, /中身が違う/);
   fs.writeFileSync(target, '## 通った step\n1-1\n');
-  assert.equal(run(listFile).status, 0);
+  assert.equal(run(listFile, '5-6').status, 0);
 });
 
 test('中身が同じで、欄「中断の基準に当たった」が true のときは 3、中身が違えば 1', () => {
@@ -43,22 +43,23 @@ test('中身が同じで、欄「中断の基準に当たった」が true の�
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, '## 通った step\n1-1\n');
   fs.writeFileSync(stopped, JSON.stringify({ 書く一覧: [{ 書くパス: target, 一時フォルダの中のパス: staged }], 中断の基準に当たった: true }));
-  assert.equal(run(stopped).status, 3);
+  assert.equal(run(stopped, '5-6').status, 3);
   fs.writeFileSync(target, 'x\n');
-  assert.equal(run(stopped).status, 1, '中身が違うときは、中断の基準に当たっていても 1');
+  assert.equal(run(stopped, '5-6').status, 1, '中身が違うときは、中断の基準に当たっていても 1');
   fs.writeFileSync(target, '## 通った step\n1-1\n');
 });
 
 test('書く一覧が 0 件のときは 0', () => {
   const empty = path.join(tmp, '空の書く一覧.json');
   fs.writeFileSync(empty, JSON.stringify({ 書く一覧: [] }));
-  assert.equal(run(empty).status, 0);
+  assert.equal(run(empty, '5-6').status, 0);
 });
 
 test('引数がないときと、書く一覧のファイルがないか形が違うときは 2', () => {
   assert.equal(run().status, 2);
-  assert.equal(run(path.join(tmp, 'ない.json')).status, 2);
+  assert.equal(run(listFile, '1-1').status, 2, 'この確かめをしない step の番号は受けない');
+  assert.equal(run(path.join(tmp, 'ない.json'), '5-6').status, 2);
   const broken = path.join(tmp, '形が違う.json');
   fs.writeFileSync(broken, JSON.stringify({ 書く一覧: [{ 書くパス: target }] }));
-  assert.equal(run(broken).status, 2);
+  assert.equal(run(broken, '5-6').status, 2);
 });

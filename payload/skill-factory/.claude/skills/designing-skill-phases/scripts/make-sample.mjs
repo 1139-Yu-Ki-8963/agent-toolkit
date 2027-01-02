@@ -10,9 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const [out, ...extra] = process.argv.slice(2);
 if (!out || extra.length > 0) {
-  console.error('理由: make-sample.mjs の引数が、見本のフォルダの 1 つでない。');
-  console.error('ユーザーが次にすること: node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。');
-  process.exit(2);
+  console.error('理由: make-sample.mjs の引数が、見本のフォルダの 1 つでない。\nユーザーが次にすること: node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。'); process.exit(2);
 }
 const target = path.join(out, 'skills', 'checking-logs', '構成の案.md');
 try {

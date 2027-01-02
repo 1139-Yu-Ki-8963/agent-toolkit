@@ -1,0 +1,39 @@
+{
+  "title": "機械で決まる条件の採点の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "条件"
+  ],
+  "properties": {
+    "条件": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "合否",
+          "根拠"
+        ],
+        "properties": {
+          "番号": {
+            "type": "string",
+            "minLength": 1
+          },
+          "合否": {
+            "type": "string",
+            "enum": [
+              "はい",
+              "いいえ"
+            ]
+          },
+          "根拠": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

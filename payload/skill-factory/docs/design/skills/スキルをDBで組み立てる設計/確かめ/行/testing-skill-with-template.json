@@ -1,0 +1,78 @@
+{
+ "output_step": [
+  {
+   "skill": "testing-skill-with-template",
+   "output": "テスト計画書の写し",
+   "step_key": "s3-1",
+   "changes_existing": 0
+  },
+  {
+   "skill": "testing-skill-with-template",
+   "output": "判定の記録",
+   "step_key": "s6-15",
+   "changes_existing": 0
+  },
+  {
+   "skill": "testing-skill-with-template",
+   "output": "判定者の返り値",
+   "step_key": "s6-5",
+   "changes_existing": 0
+  },
+  {
+   "skill": "testing-skill-with-template",
+   "output": "実行の記録",
+   "step_key": "s5-5",
+   "changes_existing": 0
+  },
+  {
+   "skill": "testing-skill-with-template",
+   "output": "実行日時のフォルダ",
+   "step_key": "s3-1",
+   "changes_existing": 0
+  }
+ ],
+ "sf_script_free": [
+  {
+   "skill": "testing-skill-with-template",
+   "path": "scripts/content-hash.mjs",
+   "why": "ほかのスクリプトが読む"
+  },
+  {
+   "skill": "testing-skill-with-template",
+   "path": "scripts/list-judge-cases.mjs",
+   "why": "ほかのスクリプトが実行する"
+  },
+  {
+   "skill": "testing-skill-with-template",
+   "path": "scripts/make-sample.mjs",
+   "why": "見本を作るコマンド"
+  },
+  {
+   "skill": "testing-skill-with-template",
+   "path": "scripts/next.mjs",
+   "why": "全体の決まりが使う"
+  }
+ ],
+ "script_many": [
+  {
+   "skill": "testing-skill-with-template",
+   "path": "scripts/check-judgments.mjs",
+   "why": "引数の違い"
+  },
+  {
+   "skill": "testing-skill-with-template",
+   "path": "scripts/make-prompts.mjs",
+   "why": "引数の違い"
+  },
+  {
+   "skill": "testing-skill-with-template",
+   "path": "scripts/save-answers.mjs",
+   "why": "引数の違い"
+  },
+  {
+   "skill": "testing-skill-with-template",
+   "path": "scripts/check-written-files.mjs",
+   "why": "引数の違い"
+  }
+ ]
+}

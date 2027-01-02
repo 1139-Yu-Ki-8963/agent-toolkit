@@ -1,0 +1,22 @@
+{
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "ファイルの名前",
+      "全文"
+    ],
+    "properties": {
+      "ファイルの名前": {
+        "$comment": "見本のファイルをテストの見本/ の外に書かないように、絶対パス(先頭の / と \\ とドライブの文字)と「..」の段を持つ名前を外す",
+        "type": "string",
+        "pattern": "^(?![\\\\/]|[A-Za-z]:)(?!(?:.*[\\\\/])?\\.\\.(?:[\\\\/]|$)).+$"
+      },
+      "全文": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

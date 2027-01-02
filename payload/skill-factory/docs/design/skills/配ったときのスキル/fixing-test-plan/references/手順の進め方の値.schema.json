@@ -1,0 +1,75 @@
+{
+  "title": "手順の進め方の値.json の形",
+  "description": "next.mjs が、step の間で受け渡す値を <一時フォルダのパス>/手順の進め方の値.json へ書き、次の呼び出しで読む。値は、その値を決める step を行うまでないので、必須の欄はない",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "判定の記録のパス": {
+      "type": "string",
+      "minLength": 1,
+      "description": "step 2-2 の「確定した依頼」の値"
+    },
+    "直すケースの番号": {
+      "type": "string",
+      "minLength": 1,
+      "description": "step 2-2 の「確定した依頼」の文字列。読点で区切った整数の並びかは、step 2-4 が確かめる"
+    },
+    "テスト計画書のパス": {
+      "type": "string",
+      "minLength": 1,
+      "description": "step 2-2 の「確定した依頼」の値か、step 2-4 が判定の記録から決めたパス"
+    },
+    "テスト計画書の絶対パス": {
+      "type": "string",
+      "minLength": 1,
+      "description": "step 2-4 が決めた値"
+    },
+    "テスト対象のスキルのフォルダの絶対パス": {
+      "type": "string",
+      "minLength": 1,
+      "description": "step 2-4 が決めた値"
+    },
+    "読むファイルの一覧": {
+      "type": "array",
+      "description": "step 2-4 が決めた、step 2-7 で実行者が読むファイル",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "絶対パス"
+      }
+    },
+    "書き換えの有無": {
+      "enum": [
+        "書く",
+        "変更なし"
+      ],
+      "description": "step 3-3 が決めた値"
+    },
+    "書く一覧": {
+      "type": "array",
+      "description": "step 4-1 で実行者が書く組。変更なしのときは 0 件",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "書くパス",
+          "一時フォルダの中のパス"
+        ],
+        "properties": {
+          "書くパス": {
+            "type": "string",
+            "minLength": 1,
+            "description": "実行者が書くファイルの絶対パス"
+          },
+          "一時フォルダの中のパス": {
+            "type": "string",
+            "minLength": 1,
+            "description": "書く中身を持つファイルの絶対パス"
+          }
+        }
+      }
+    }
+  }
+}

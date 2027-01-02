@@ -1,0 +1,8 @@
+{
+  "phase の一覧": [
+    { "phase": "1", "正常系で除くか": "いいえ", "根拠": { "ファイル": "skills/summarizing-logs/SKILL.md", "行": 67, "引用": "## phase 1 全スキル共通の決まりの読み込み" } },
+    { "phase": "2", "正常系で除くか": "いいえ", "根拠": { "ファイル": "skills/summarizing-logs/SKILL.md", "行": 76, "引用": "## phase 2 入力の確定" } },
+    { "phase": "3", "正常系で除くか": "いいえ", "根拠": { "ファイル": "skills/summarizing-logs/SKILL.md", "行": 94, "引用": "## phase 3 エラーと警告の件数の集計と表示" } },
+    { "phase": "4", "正常系で除くか": "いいえ", "根拠": { "ファイル": "skills/summarizing-logs/SKILL.md", "行": 114, "引用": "## phase 4 最終出力の確認とユーザーへの完了の報告" } }
+  ]
+}

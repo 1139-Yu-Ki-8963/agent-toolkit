@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: find-rule-set.mjs が、見本の入力で入力の一覧を書いて 0 で終わり、4 ファイルのどれかがないか 2 件以上あるとき、rule-writing-rule.md がないとき、スキルが 0 件のときに 1 と中止の 2 行で終わり、引数が足りないときに 2 で終わるかを確かめる
+// 目的: find-rule-set.mjs が、見本の入力で入力の一覧を書いて 0 で終わり、4 ファイルのどれかがないか 2 件以上あるとき、rule-writing-rule.md がないとき、スキルが 0 件のときに 1 と中止の 2 行で終わり、引数の数が違うときに 2 で終わるかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の find-rule-set.mjs、見本/入力/ の下のファイル
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -69,7 +69,7 @@ test('rule-writing-rule.md がないときと、スキルが 0 件のときは�
   assert.match(r2.stderr, /^理由: 設計書 にスキルがない。$/m);
 });
 
-test('引数が足りないときは 2 で終わる', () => {
+test('引数の数が違うときは 2 で終わる', () => {
   const c = setup();
   assert.equal(run(c, c.tmp).status, 2);
 });

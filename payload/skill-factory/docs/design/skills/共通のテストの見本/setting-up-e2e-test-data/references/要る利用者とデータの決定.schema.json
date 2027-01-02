@@ -1,0 +1,166 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "要る利用者とデータの決定の JSON",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "利用者",
+    "データ",
+    "役割か所属を決めていない行"
+  ],
+  "properties": {
+    "利用者": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "呼び名",
+              "役割",
+              "所属",
+              "ID",
+              "作らない"
+            ],
+            "properties": {
+              "呼び名": {
+                "type": "string",
+                "minLength": 1
+              },
+              "役割": {
+                "type": "string",
+                "minLength": 1
+              },
+              "所属": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ID": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  {
+                    "const": "決まらない",
+                    "description": "値を決められないときの字。決めていない値として、決まりの SQL が出す"
+                  }
+                ]
+              },
+              "作らない": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "const": "決まらない",
+                    "description": "値を決められないときの字。決めていない値として、決まりの SQL が出す"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "const": "決まらない",
+          "description": "値を決められないときの字。決めていない値として、決まりの SQL が出す"
+        }
+      ]
+    },
+    "データ": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "文",
+              "ID",
+              "作らない"
+            ],
+            "properties": {
+              "文": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ID": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  {
+                    "const": "決まらない",
+                    "description": "値を決められないときの字。決めていない値として、決まりの SQL が出す"
+                  }
+                ]
+              },
+              "作らない": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "const": "決まらない",
+                    "description": "値を決められないときの字。決めていない値として、決まりの SQL が出す"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "const": "決まらない",
+          "description": "値を決められないときの字。決めていない値として、決まりの SQL が出す"
+        }
+      ]
+    },
+    "役割か所属を決めていない行": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ID",
+              "元の文",
+              "直す案",
+              "根拠"
+            ],
+            "properties": {
+              "ID": {
+                "type": "string",
+                "minLength": 1
+              },
+              "元の文": {
+                "type": "string",
+                "minLength": 1
+              },
+              "直す案": {
+                "type": "string",
+                "minLength": 1
+              },
+              "根拠": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "const": "決まらない",
+          "description": "値を決められないときの字。決めていない値として、決まりの SQL が出す"
+        }
+      ]
+    }
+  }
+}

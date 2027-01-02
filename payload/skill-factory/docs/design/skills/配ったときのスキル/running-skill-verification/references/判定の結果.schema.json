@@ -1,0 +1,56 @@
+{
+  "title": "判定者の答えの多数を数えた結果の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "条件",
+    "手順と違う動き"
+  ],
+  "properties": {
+    "条件": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "答え",
+          "票"
+        ],
+        "properties": {
+          "番号": {
+            "type": "string",
+            "minLength": 1
+          },
+          "答え": {
+            "type": "string",
+            "enum": [
+              "はい",
+              "いいえ",
+              "決まらない"
+            ]
+          },
+          "票": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "はい",
+                "いいえ",
+                "決まらない"
+              ]
+            },
+            "minItems": 2
+          }
+        }
+      }
+    },
+    "手順と違う動き": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

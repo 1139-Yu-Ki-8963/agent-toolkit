@@ -85,7 +85,7 @@ test('4-1 は承認がないとき --承認 を付けず、終了コード 4 で
   const list = [{ 書く先: '/w/a.md', 中身: '/t/書く中身/001/a.md' }];
   const c = setup({ 'apply-change.mjs': [{ code: 4, stdout: 'a.md\n' }, { code: 0, files: { '書き換えの結果.json': JSON.stringify({ 書く一覧: list, 変更なし: ['b.md'] }) } }] });
   assert.equal(outOf(run(c, '4-1', ...SET))['次の step'], '3-8');
-  const o = outOf(run(c, '4-1', '--set', '承認=この案で反映する'));
+  const o = outOf(run(c, '4-1', '--set', '承認=上書きする'));
   assert.equal(o['次の step'], '4-2');
   assert.deepEqual(o.値.書く一覧, list);
   assert.deepEqual(o.値.変更なしのファイル, ['b.md']);

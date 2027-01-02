@@ -1,0 +1,31 @@
+{
+  "title": "step 7-2 で決めたプロンプトの結果の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "理由"
+  ],
+  "properties": {
+    "理由": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "理由"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

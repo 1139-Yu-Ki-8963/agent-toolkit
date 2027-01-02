@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-shape.mjs の終了コードが、合う JSON で 0、外れで 1、閉じていない形のファイルで 1、読めないファイルと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる
 // 引数: なし
-// 読むもの: なし
+// 読むもの: ../check-shape.mjs と、load-ajv.mjs が読む ../../.tools/node_modules(環境変数 SKILL_DATA_CHECK_TOOLS があるときは、そのフォルダ)の Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import test from 'node:test';

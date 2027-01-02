@@ -10,8 +10,7 @@ import { renderFigure } from './lib-figure.mjs';
 
 const [outArg, ...extra] = process.argv.slice(2);
 if (!outArg || extra.length > 0) {
-  process.stderr.write('理由: 引数が足りない。\nユーザーが次にすること: node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。\n');
-  process.exit(2);
+  console.error('理由: 引数の数が違う。\nユーザーが次にすること: node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。'); process.exit(2);
 }
 const sums = [['合格', '3'], ['不合格', '1'], ['判定できない', '1'], ['未実施', '1']].map(([名前, 値]) => ({ 名前, 値 }));
 const cases = [

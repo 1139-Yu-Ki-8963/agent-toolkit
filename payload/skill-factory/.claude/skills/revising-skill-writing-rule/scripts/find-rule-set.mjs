@@ -52,7 +52,7 @@ function walkRefs(dir) {
 
 const [tmp, ruleDir, skillDir] = process.argv.slice(2);
 if (!tmp || !ruleDir || !skillDir) {
-  console.error('引数が足りない。node scripts/find-rule-set.mjs "<一時フォルダのパス>" "<規約の一式のフォルダ>" "<スキルのフォルダ>" の形で実行してください。');
+  console.error('引数の数が違う。node scripts/find-rule-set.mjs "<一時フォルダのパス>" "<規約の一式のフォルダ>" "<スキルのフォルダ>" の形で実行してください。');
   process.exit(2);
 }
 

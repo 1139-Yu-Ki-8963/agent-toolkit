@@ -151,6 +151,7 @@ export function collectInPage(opts) {
   // 要素 1 つの、css のプロパティ 1 つの値を決めている宣言(なければ null)
   const winnerOf = (el, prop) => {
     let win = null;
+    // ブラウザが値を決める css の優先の順(!important、style 属性、詳細度、後に書いた宣言)と同じ順で比べ、画面に出た値を決めた宣言を選ぶ
     const better = (c) => {
       if (!win) return true;
       if (c.imp !== win.imp) return c.imp;

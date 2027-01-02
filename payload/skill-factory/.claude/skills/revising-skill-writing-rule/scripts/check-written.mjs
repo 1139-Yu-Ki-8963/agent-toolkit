@@ -15,7 +15,7 @@ const stop = (reason, next) => {
 
 const [tmp] = process.argv.slice(2);
 if (!tmp) {
-  console.error('引数が足りない。node scripts/check-written.mjs "<一時フォルダのパス>" の形で実行してください。');
+  console.error('引数の数が違う。node scripts/check-written.mjs "<一時フォルダのパス>" の形で実行してください。');
   process.exit(2);
 }
 

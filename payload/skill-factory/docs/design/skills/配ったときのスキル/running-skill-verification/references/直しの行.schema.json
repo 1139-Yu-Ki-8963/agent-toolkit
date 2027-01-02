@@ -1,0 +1,31 @@
+{
+  "title": "直す前のファイルで、前の文が始まる行の一覧の形",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "ファイル",
+      "前の文",
+      "行"
+    ],
+    "properties": {
+      "ファイル": {
+        "type": "string",
+        "minLength": 1
+      },
+      "前の文": {
+        "type": "string",
+        "minLength": 1
+      },
+      "行": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1
+      }
+    }
+  },
+  "minItems": 1
+}

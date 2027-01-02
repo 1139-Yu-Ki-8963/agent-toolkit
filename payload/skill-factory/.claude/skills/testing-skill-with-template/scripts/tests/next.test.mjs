@@ -88,7 +88,7 @@ test('4-2 は終了コードの JSON を文字列で渡し、0 で 5-1 を流し
   assert.deepEqual(outOf(r1).値['書く一覧'], JSON.parse(rec).書く一覧, '標準出力の欄「書く一覧」を値にする');
   assert.deepEqual(calls(c).at(-1).args, [c.work, 'S1-1']);
   assert.equal(outOf(run(c, '5-6'))['次の step'], '5-2');
-  assert.deepEqual(calls(c).at(-1), { name: 'check-written-files.mjs', args: [path.join(c.work, '書く一覧.json')] });
+  assert.deepEqual(calls(c).at(-1), { name: 'check-written-files.mjs', args: [path.join(c.work, '書く一覧.json'), '5-6'] });
   assert.equal(outOf(run(c, '5-4', '--set', 'いま処理している実行=S1-1'))['次の step'], '5-5', '中断の基準に当たっても、実行の記録を書く step へ進む');
   const r3 = run(c, '5-6');
   assert.equal(outOf(r3)['次の step'], '6-3', '書いたあとに中断の基準に当たっていると 6-1 から判定へ進む');

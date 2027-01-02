@@ -10,9 +10,8 @@ import path from 'node:path';
 import { put, setup } from './fixture.mjs';
 import { answerList, assertPlain, firstMessage, itemList, loadState, parsePlan, runRecords, snapshot, splitRow, stageResult } from '../plan.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
 
-test('plan.mjs の終了コードと書く中身', { skip: AJV_SKIP }, () => {
+test('plan.mjs の終了コードと書く中身', () => {
   const p = setup('plan');
   try {
     const plan = parsePlan(fs.readFileSync(p.plan, 'utf8'));

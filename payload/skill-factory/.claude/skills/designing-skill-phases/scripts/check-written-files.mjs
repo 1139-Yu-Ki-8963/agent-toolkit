@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // 目的: 書く一覧の 1 件ごとに、実行者がファイルを書くツールで書いた書くパスの中身が、一時フォルダの中のパスの中身と 1 字も違わないかを確かめる
 // 引数: "<書く一覧のファイル>"(write-structure-plan.mjs が書いた <一時フォルダのパス>/書く一覧.json)
-// 読むもの: <書く一覧のファイル>、その欄「書く一覧」の書くパスと一時フォルダの中のパス、このスクリプトの 1 つ上の references/ の 書く一覧.schema.json、load-ajv.mjs が読む Ajv 一式
+// 読むもの: <書く一覧のファイル>、その欄「書く一覧」の書くパスと一時フォルダの中のパス、このスクリプトの 1 つ上の references/ の 書く一覧.schema.jsonと、共通の 確かめる.mjs
 // 書くもの: なし。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 はすべて同じ(書く一覧が 0 件のときを含む)。1 は書くパスがないか、中身が違うか、書く一覧のファイルが形に外れるか、一時フォルダの中のパスを読めない。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run as checkShape } from './check-shape.mjs';
+import { runShape as checkShape } from '../../共通/scripts/shared/確かめる.mjs';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);
